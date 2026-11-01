@@ -17,3 +17,6 @@ test/bootloader/*.wlf
 test/imem_port/work/
 test/imem_port/transcript
 test/imem_port/*.wlf
+test/spi_slave/work/
+test/spi_slave/transcript
+test/spi_slave/*.wlf
