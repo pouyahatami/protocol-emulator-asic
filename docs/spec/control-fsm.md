@@ -192,6 +192,41 @@ Pin rules, following RP2040:
 - `SET PINS` is not supported yet. It needs its own base and count configuration, which this
   spec does not define.
 
+### Input shift register (UART RX)
+
+Status: Proposed. The ISR exists as its own module, `pio_sm_isr`, but `pio_sm` does not
+instantiate it yet. `IN` and `PUSH` stay illegal in v0 until it is wired in, together with the
+RX FIFO ports and the `PUSH` stall term.
+
+| Register | Width | Reset | Written by |
+|---|---|---|---|
+| `isr` | 8 | 0 | `IN`: shifted by `in_bits` in the `in_shift_right` direction, taking the new bits from `in_data`. `PUSH`: ← 0. |
+| `isr_count` | 4 | 0 | `IN`: += `in_bits`, saturating at 8. `PUSH`: ← 0. |
+
+`IN` with `n = in_bits` follows RP2040:
+
+- `in_shift_right = 1`: `isr ← (isr >> n) | (in_data[n-1:0] << (8 − n))`. New bits enter at the
+  top, so eight `IN PINS, 1` capture an LSB-first byte, as UART sends it.
+- `in_shift_right = 0`: `isr ← (isr << n) | in_data[n-1:0]`. New bits enter at the bottom.
+
+`in_data` is 8 bits, right-aligned. Bits at and above `in_bits` are ignored. `in_bits` is 1–8.
+0 and values above 8 are illegal, as for `OUT`. `PUSH` sends `isr` to the RX FIFO as
+`rxf_data` and clears `isr` and `isr_count` on the same edge. `IN` and `PUSH` are both written
+only on `commit`, and never commit on the same edge, because they are different opcodes.
+
+Planned additions when the ISR is wired in:
+
+| Item | Kind | Meaning |
+|---|---|---|
+| `in_base` | Config port, 5 bits | First IN pin. `in_data[i]` = pin `in_base + i`, modulo 32. Pins 24 to 31 read 0. |
+| `in_shift_right` | Config port, 1 bit | ISR shift direction, separate from the OSR's `shift_right`, as on RP2040. |
+| `is_in` | Decoder flag | `op == 010`. Legal only with source pins (`args[7:5] == 000`) and `in_bits` 1–8. |
+| `is_push` | Decoder flag | `op == 100 && !args[7]`. Legal only as `args == 0010_0000`: blocking, IfFull clear. |
+| `in_bits` | Decoder field, 5 bits | `args[4:0]` of `IN`. |
+| `rxf_data`, `rxf_push`, `rxf_full` | Ports | `rxf_data = isr`, `rxf_push = commit && is_push`. |
+
+There is no autopush. A program empties the ISR with an explicit `PUSH`.
+
 ## Control FSM
 
 A Mealy machine: outputs depend on the current state and inputs in the same cycle, and
