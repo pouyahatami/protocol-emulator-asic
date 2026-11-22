@@ -2,10 +2,10 @@
 
 # Modules under src/ that have a unit testbench at test/<module>_tb.py
 UNITS = pio_sm_ctrl pio_sm_clkdiv pio_sm_pc pio_sm_decode pio_sm_delay pio_sm_scratch \
-        pio_sm_osr pio_sm_pins pio_sm
+        pio_sm_osr pio_sm_pins pio_sm fifo
 
 # Modules under src/ that have a formal harness at test/formal/<module>.sby
-FORMAL = pio_sm_ctrl pio_sm_delay pio_sm_osr
+FORMAL = pio_sm_ctrl pio_sm_delay pio_sm_osr fifo
 
 PYTHON ?= python3
 
