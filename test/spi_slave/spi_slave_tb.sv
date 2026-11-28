@@ -20,7 +20,9 @@
 module spi_slave_tb;
 
   localparam int CLK_PERIOD_NS = 20;
-  localparam int DEPTH         = 64;
+  // Matches the bootloader default: 7 address bits for the 128 words of imem_port
+  localparam int ADDR_WIDTH    = 7;
+  localparam int DEPTH         = 1 << ADDR_WIDTH;
   // Longest burst: opcode, address and DEPTH + 8 data words, so a write wraps the address
   localparam int FRAME_MAX     = DEPTH + 10;
   // A miso change is expected this many clk edges after the master's sclk falling edge or
@@ -45,7 +47,7 @@ module spi_slave_tb;
   logic        sram_men;
   logic        sram_wen;
   logic        sram_ren;
-  logic [5:0]  sram_addr;
+  logic [ADDR_WIDTH-1:0] sram_addr;
   logic [15:0] sram_din;
   logic [15:0] sram_dout;
 
@@ -71,7 +73,9 @@ module spi_slave_tb;
       .tx_load    (tx_load)
   );
 
-  bootloader bootloader_instance (
+  bootloader #(
+      .ADDR_WIDTH(ADDR_WIDTH)
+  ) bootloader_instance (
       .clk        (clk),
       .rst_n      (rst_n),
       .cs_asserted(cs_asserted),
@@ -87,8 +91,9 @@ module spi_slave_tb;
       .sram_dout  (sram_dout)
   );
 
-  // Behavioural stand-in for the IHP 64x16 SRAM: synchronous write, and read data that appears
-  // after the edge that samples the read and holds until the next read
+  // Behavioural stand-in for imem_port (two IHP 64x16 SRAM banks, 128 words): synchronous
+  // write, and read data that appears after the edge that samples the read and holds until the
+  // next read
   logic [15:0] sram_mem [DEPTH];
 
   always_ff @(posedge clk) begin
