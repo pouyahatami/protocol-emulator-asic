@@ -30,6 +30,9 @@ package pio_pkg;
   // OUT destination, instr[7:5]
   localparam logic [2:0] OutDestPins = 3'b000;
 
+  // IN source, instr[7:5]
+  localparam logic [2:0] InSrcPins = 3'b000;
+
 endpackage
 
 `default_nettype wire

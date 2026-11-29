@@ -13,10 +13,10 @@ SETTLE_NS = 1
 # Every legal side-set configuration: sideset_count + sideset_opt <= 5
 CONFIGS = [(count, opt) for opt in (0, 1) for count in range(6) if count + opt <= 5]
 
-FLAGS = ("is_jmp", "is_out", "is_pull", "is_set")
+FLAGS = ("is_jmp", "is_in", "is_out", "is_push", "is_pull", "is_set")
 FIELDS = FLAGS + (
     "side_en", "side_val", "delay_val", "jmp_cond", "jmp_addr",
-    "set_dest", "set_data", "out_dest", "out_bits", "block", "unsup_instr",
+    "set_dest", "set_data", "out_dest", "out_bits", "in_src", "in_bits", "block", "unsup_instr",
 )
 
 
@@ -28,7 +28,9 @@ def reference(instr, sideset_count, sideset_opt):
     delay_bits = 5 - sideset_count - sideset_opt
     return {
         "is_jmp": int(op == 0b000),
+        "is_in": int(op == 0b010),
         "is_out": int(op == 0b011),
+        "is_push": int(op == 0b100 and not args & 0x80),
         "is_pull": int(op == 0b100 and bool(args & 0x80)),
         "is_set": int(op == 0b111),
         "side_en": (ds_field >> 4) if sideset_opt else int(sideset_count > 0),
@@ -40,6 +42,8 @@ def reference(instr, sideset_count, sideset_opt):
         "set_data": args & 0x1F,
         "out_dest": args >> 5,
         "out_bits": args & 0x1F,
+        "in_src": args >> 5,
+        "in_bits": args & 0x1F,
         "block": int(op == 0b100 and bool(args & 0x20)),
         "unsup_instr": int(not v0_legal(op, args)),
     }
@@ -50,10 +54,13 @@ def v0_legal(op, args):
     field_a, field_b = args >> 5, args & 0x1F
     if op == 0b000:
         return field_a in (0b000, 0b010)
+    if op == 0b010:
+        return field_a == 0b000 and 1 <= field_b <= 8
     if op == 0b011:
         return field_a == 0b000 and 1 <= field_b <= 8
     if op == 0b100:
-        return field_a == 0b101 and field_b == 0
+        # Blocking PUSH (args 0010_0000) or blocking PULL (args 1010_0000)
+        return field_a in (0b001, 0b101) and field_b == 0
     if op == 0b111:
         return field_a in (0b001, 0b010)
     return False
@@ -98,6 +105,24 @@ async def test_uart_tx_program(dut):
 
 
 @cocotb.test()
+async def test_uart_rx_words(dut):
+    """The IN, PUSH, SET, and JMP words of the UART RX program decode with no side-set.
+
+    The program's first word, wait 0 pin 0, is not in this version
+    """
+    program = {
+        0xEA27: {"is_set": 1, "delay_val": 10, "set_dest": 0b001, "set_data": 7,
+                 "unsup_instr": 0},
+        0x4001: {"is_in": 1, "delay_val": 0, "in_src": 0b000, "in_bits": 1, "unsup_instr": 0},
+        0x0642: {"is_jmp": 1, "delay_val": 6, "jmp_cond": 0b010, "jmp_addr": 2,
+                 "unsup_instr": 0},
+        0x8020: {"is_push": 1, "is_pull": 0, "block": 1, "delay_val": 0, "unsup_instr": 0},
+    }
+    for instr, expected in program.items():
+        await check(dut, instr, sideset_count=0, sideset_opt=0, expected=expected)
+
+
+@cocotb.test()
 async def test_delay_side_split_exhaustive(dut):
     """Every delay/side-set field value splits correctly under every legal configuration."""
     for sideset_count, sideset_opt in CONFIGS:
@@ -120,29 +145,46 @@ async def test_split_examples(dut):
 
 @cocotb.test()
 async def test_one_flag_per_opcode(dut):
-    """Each v0 opcode raises only its own flag, and every other opcode raises none."""
-    own_flag = {0b000: "is_jmp", 0b011: "is_out", 0b100: "is_pull", 0b111: "is_set"}
+    """Each v0 opcode raises only its own flag, and every other opcode raises none.
+
+    args[7] splits opcode 100 into PUSH (0) and PULL (1), so both values are checked
+    """
+    own_flag = {
+        (0b000, 0): "is_jmp", (0b000, 1): "is_jmp",
+        (0b010, 0): "is_in", (0b010, 1): "is_in",
+        (0b011, 0): "is_out", (0b011, 1): "is_out",
+        (0b100, 0): "is_push", (0b100, 1): "is_pull",
+        (0b111, 0): "is_set", (0b111, 1): "is_set",
+    }
     for op in range(8):
-        got = await decode(dut, (op << 13) | 0x80, 0, 0)
-        raised = [name for name in FLAGS if got[name]]
-        want = [own_flag[op]] if op in own_flag else []
-        assert raised == want, f"opcode {op:03b}: flags {raised}, expected {want}"
+        for args_bit7 in (0, 1):
+            got = await decode(dut, (op << 13) | (args_bit7 << 7), 0, 0)
+            raised = [name for name in FLAGS if got[name]]
+            key = (op, args_bit7)
+            want = [own_flag[key]] if key in own_flag else []
+            assert raised == want, (
+                f"opcode {op:03b} args[7]={args_bit7}: flags {raised}, expected {want}"
+            )
 
 
 @cocotb.test()
 async def test_unsupported_instructions(dut):
-    """Every encoding outside the v0 subset raises unsup_instr, and the UART TX words do not."""
+    """Every encoding outside the v0 subset raises unsup_instr, and the legal words do not."""
     illegal = {
-        "wait": 0x2000, "in": 0x4001, "mov": 0xA000, "irq": 0xC000,
-        "push": 0x8020, "pull_noblock": 0x8080, "pull_ifempty": 0x80E0,
-        "pull_reserved_bits": 0x80A1,
+        "wait": 0x2000, "mov": 0xA000, "irq": 0xC000,
+        "in_x": 0x4021, "in_null": 0x4061, "in_pins_0": 0x4000, "in_pins_9": 0x4009,
+        "push_noblock": 0x8000, "push_iffull": 0x8060, "push_reserved_bits": 0x8021,
+        "pull_noblock": 0x8080, "pull_ifempty": 0x80E0, "pull_reserved_bits": 0x80A1,
         "jmp_not_x": 0x0020, "jmp_y_dec": 0x0080,
         "set_pins": 0xE001, "set_pindirs": 0xE081,
         "out_x": 0x6021, "out_pins_0": 0x6000, "out_pins_9": 0x6009,
     }
-    for instr in illegal.values():
-        await check(dut, instr, 1, 1, {"unsup_instr": 1})
-    for instr in (0x9FA0, 0xF727, 0x6001, 0x0642, 0x0002, 0xF041, 0x6008):
+    for name, instr in illegal.items():
+        got = await decode(dut, instr, 1, 1)
+        assert got["unsup_instr"] == 1, f"{name} ({instr:#06x}) must be unsupported"
+    legal = (0x9FA0, 0xF727, 0x6001, 0x0642, 0x0002, 0xF041, 0x6008,
+             0x4001, 0x4008, 0x8020)
+    for instr in legal:
         await check(dut, instr, 1, 1, {"unsup_instr": 0})
 
 
@@ -158,14 +200,17 @@ async def test_exhaustive_legality(dut):
 
 @cocotb.test()
 async def test_pull_versus_push(dut):
-    """is_pull needs the PUSH/PULL opcode and args[7]. block needs that opcode and args[5]."""
-    await check(dut, 0x80A0, 0, 0, {"is_pull": 1, "block": 1})
-    await check(dut, 0x8080, 0, 0, {"is_pull": 1, "block": 0})
-    await check(dut, 0x8020, 0, 0, {"is_pull": 0, "block": 1})
+    """is_pull and is_push need the PUSH/PULL opcode, with args[7] 1 and 0. block needs that
+    opcode and args[5]."""
+    await check(dut, 0x80A0, 0, 0, {"is_pull": 1, "is_push": 0, "block": 1})
+    await check(dut, 0x8080, 0, 0, {"is_pull": 1, "is_push": 0, "block": 0})
+    await check(dut, 0x8020, 0, 0, {"is_pull": 0, "is_push": 1, "block": 1})
+    await check(dut, 0x8000, 0, 0, {"is_pull": 0, "is_push": 1, "block": 0})
     # set x, 7 has args[5] set but is not PUSH/PULL
     await check(dut, 0xE027, 0, 0, {"is_set": 1, "block": 0})
-    for op in (0b000, 0b011, 0b111):
-        await check(dut, (op << 13) | 0x80, 0, 0, {"is_pull": 0})
+    for op in (0b000, 0b010, 0b011, 0b111):
+        await check(dut, (op << 13) | 0x80, 0, 0, {"is_pull": 0, "is_push": 0})
+        await check(dut, op << 13, 0, 0, {"is_pull": 0, "is_push": 0})
 
 
 @cocotb.test()

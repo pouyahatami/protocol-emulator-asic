@@ -1,0 +1,32 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+depth 20
+
+[engines]
+smtbmc boolector
+
+[script]
+# yosys-slang reads the concurrent SVA that read_verilog rejects
+plugin -i slang
+read_slang pio_pkg.sv pio_sm_clkdiv.sv pio_sm_ctrl.sv pio_sm_pc.sv pio_sm_decode.sv pio_sm_delay.sv pio_sm_scratch.sv pio_sm_osr.sv pio_sm_isr.sv pio_sm_pins_in.sv pio_sm_pins.sv pio_sm.sv pio_sm_formal.sv --top pio_sm_formal
+prep -top pio_sm_formal
+
+[files]
+../../src/pio/pio_pkg.sv
+../../src/pio/pio_sm_clkdiv.sv
+../../src/pio/pio_sm_ctrl.sv
+../../src/pio/pio_sm_pc.sv
+../../src/pio/pio_sm_decode.sv
+../../src/pio/pio_sm_delay.sv
+../../src/pio/pio_sm_scratch.sv
+../../src/pio/pio_sm_osr.sv
+../../src/pio/pio_sm_isr.sv
+../../src/pio/pio_sm_pins_in.sv
+../../src/pio/pio_sm_pins.sv
+../../src/pio/pio_sm.sv
+pio_sm_formal.sv

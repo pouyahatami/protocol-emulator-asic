@@ -17,7 +17,9 @@ module pio_sm_decode (
 
     // One flag per v0 instruction, so no other module needs the raw opcode
     output logic        is_jmp,
+    output logic        is_in,
     output logic        is_out,
+    output logic        is_push,
     output logic        is_pull,
     output logic        is_set,
 
@@ -32,6 +34,8 @@ module pio_sm_decode (
     output logic [4:0]  set_data,
     output logic [2:0]  out_dest,
     output logic [4:0]  out_bits,
+    output logic [2:0]  in_src,
+    output logic [4:0]  in_bits,
     output logic        block,
 
     // 1 for any instruction outside the v0 subset, so the FSM never commits it
@@ -45,7 +49,9 @@ module pio_sm_decode (
   logic [7:0] args;
   logic [2:0] delay_bits;
   logic       legal_jmp;
+  logic       legal_in;
   logic       legal_out;
+  logic       legal_push;
   logic       legal_pull;
   logic       legal_set;
 
@@ -62,7 +68,9 @@ module pio_sm_decode (
   assign side_en    = sideset_opt ? ds_field[4] : (sideset_count != 3'd0);
 
   assign is_jmp  = (op == OpJmp);
+  assign is_in   = (op == OpIn);
   assign is_out  = (op == OpOut);
+  assign is_push = (op == OpPushPull) && !args[7];
   assign is_pull = (op == OpPushPull) && args[7];
   assign is_set  = (op == OpSet);
 
@@ -72,19 +80,26 @@ module pio_sm_decode (
   assign set_data = args[4:0];
   assign out_dest = args[7:5];
   assign out_bits = args[4:0];
-  // Qualified like is_pull so a later PUSH stall term cannot pick up bit 5 of another opcode
+  assign in_src   = args[7:5];
+  assign in_bits  = args[4:0];
+  // Qualified by the opcode so the PUSH and PULL stall terms cannot pick up bit 5 of another
+  // opcode
   assign block    = (op == OpPushPull) && args[5];
 
-  // WAIT, IN, MOV, IRQ, PUSH, PULL variants, and unimplemented conditions, destinations, and
-  // bit counts all fall through to unsup_instr
+  // WAIT, MOV, IRQ, PUSH and PULL variants, and unimplemented conditions, sources,
+  // destinations, and bit counts all fall through to unsup_instr
   assign legal_jmp   = is_jmp && ((jmp_cond == JmpAlways) || (jmp_cond == JmpXDec));
+  assign legal_in    = is_in && (in_src == InSrcPins) &&
+                       (in_bits >= 5'd1) && (in_bits <= 5'd8);
   assign legal_out   = is_out && (out_dest == OutDestPins) &&
                        (out_bits >= 5'd1) && (out_bits <= 5'd8);
-  // Only plain blocking PULL: IfEmpty (args[6]) needs a pull threshold v0 lacks, and
-  // args[4:0] are reserved as 0
+  // Only plain blocking PUSH and PULL: IfFull and IfEmpty (args[6]) need thresholds v0 lacks,
+  // and args[4:0] are reserved as 0
+  assign legal_push  = is_push && block && !args[6] && (args[4:0] == 5'd0);
   assign legal_pull  = is_pull && block && !args[6] && (args[4:0] == 5'd0);
   assign legal_set   = is_set && ((set_dest == SetDestX) || (set_dest == SetDestY));
-  assign unsup_instr = !(legal_jmp || legal_out || legal_pull || legal_set);
+  assign unsup_instr = !(legal_jmp || legal_in || legal_out || legal_push || legal_pull ||
+                         legal_set);
 
 endmodule
 

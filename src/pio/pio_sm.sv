@@ -7,8 +7,8 @@
 `default_nettype none
 
 // Wires the divider, control FSM, PC, decoder, delay counter, and
-// datapath, and holds the stall check and jump condition. Instruction memory and the TX FIFO
-// sit outside. See docs/spec/control-fsm.md
+// datapath, and holds the stall check and jump condition. Instruction memory and the TX and RX
+// FIFOs sit outside. See docs/spec/control-fsm.md
 module pio_sm (
     input  logic        clk,
     input  logic        rst_n,
@@ -24,6 +24,8 @@ module pio_sm (
     input  logic [4:0]  out_base,
     input  logic [3:0]  out_count,
     input  logic        shift_right,
+    input  logic [4:0]  in_base,
+    input  logic        in_shift_right,
 
     output logic [4:0]  imem_addr,
     input  logic [15:0] imem_data,
@@ -32,7 +34,11 @@ module pio_sm (
     input  logic        txf_empty,
     output logic        txf_pop,
 
-    // Synchronized pin levels. Unused by UART TX
+    output logic [7:0]  rxf_data,
+    output logic        rxf_push,
+    input  logic        rxf_full,
+
+    // Synchronized pin levels, read by IN PINS
     input  logic [23:0] pins_in,
     output logic [23:0] pins_out,
     output logic [23:0] pins_oe,
@@ -58,7 +64,9 @@ module pio_sm (
   logic        unsup_instr;
 
   logic        is_jmp;
+  logic        is_in;
   logic        is_out;
+  logic        is_push;
   logic        is_pull;
   logic        is_set;
   logic        side_en;
@@ -70,6 +78,8 @@ module pio_sm (
   logic [4:0]  set_data;
   logic [2:0]  out_dest;
   logic [4:0]  out_bits;
+  logic [2:0]  in_src;
+  logic [4:0]  in_bits;
   logic        block;
 
   logic [7:0]  x;
@@ -77,10 +87,18 @@ module pio_sm (
   logic [7:0]  osr;
   logic [3:0]  osr_count;
   logic [7:0]  out_data;
+  logic [7:0]  isr;
+  logic [3:0]  isr_count;
+  logic [31:0] pins_rel;
+  logic [7:0]  in_data;
 
   assign imem_addr = pc;
-  assign stall     = is_pull && block && txf_empty;
+  assign stall     = (is_pull && block && txf_empty) || (is_push && block && rxf_full);
   assign txf_pop   = commit && is_pull;
+  assign rxf_push  = commit && is_push;
+  assign rxf_data  = isr;
+  // IN PINS is the only legal IN source in v0, so the decoder has already rejected the others
+  assign in_data   = pins_rel[7:0];
 
   // Sticky until reset so the host can still see a bad program after disable
   always_ff @(posedge clk) begin
@@ -140,7 +158,9 @@ module pio_sm (
       .sideset_count (sideset_count),
       .sideset_opt   (sideset_opt),
       .is_jmp        (is_jmp),
+      .is_in         (is_in),
       .is_out        (is_out),
+      .is_push       (is_push),
       .is_pull       (is_pull),
       .is_set        (is_set),
       .side_en       (side_en),
@@ -152,6 +172,8 @@ module pio_sm (
       .set_data      (set_data),
       .out_dest      (out_dest),
       .out_bits      (out_bits),
+      .in_src        (in_src),
+      .in_bits       (in_bits),
       .block         (block),
       .unsup_instr   (unsup_instr)
   );
@@ -190,6 +212,25 @@ module pio_sm (
       .osr         (osr),
       .osr_count   (osr_count),
       .out_data    (out_data)
+  );
+
+  pio_sm_pins_in u_pins_in (
+      .pins_in  (pins_in),
+      .in_base  (in_base),
+      .pins_rel (pins_rel)
+  );
+
+  pio_sm_isr u_isr (
+      .clk            (clk),
+      .rst_n          (rst_n),
+      .commit         (commit),
+      .is_in          (is_in),
+      .is_push        (is_push),
+      .in_bits        (in_bits),
+      .in_shift_right (in_shift_right),
+      .in_data        (in_data),
+      .isr            (isr),
+      .isr_count      (isr_count)
   );
 
   pio_sm_pins u_pins (
