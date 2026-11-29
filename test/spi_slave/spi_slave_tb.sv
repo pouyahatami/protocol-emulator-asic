@@ -59,36 +59,15 @@ module spi_slave_tb;
   assign tx_word = tb_tx_mode ? tb_tx_word : boot_tx_word;
   assign tx_load = tb_tx_mode ? tb_tx_load : boot_tx_load;
 
-  spi_slave dut (
-      .clk        (clk),
-      .rst_n      (rst_n),
-      .sclk       (sclk),
-      .cs_n       (cs_n),
-      .mosi       (mosi),
-      .miso       (miso),
-      .cs_asserted(cs_asserted),
-      .rx_word    (rx_word),
-      .word_ready (word_ready),
-      .tx_word    (tx_word),
-      .tx_load    (tx_load)
-  );
+  spi_slave dut (.*);
 
+  // tx_word and tx_load go through the mux above, so the bootloader's outputs are renamed
   bootloader #(
       .ADDR_WIDTH(ADDR_WIDTH)
   ) bootloader_instance (
-      .clk        (clk),
-      .rst_n      (rst_n),
-      .cs_asserted(cs_asserted),
-      .word_ready (word_ready),
-      .rx_word    (rx_word),
-      .tx_word    (boot_tx_word),
-      .tx_load    (boot_tx_load),
-      .sram_men   (sram_men),
-      .sram_wen   (sram_wen),
-      .sram_ren   (sram_ren),
-      .sram_addr  (sram_addr),
-      .sram_din   (sram_din),
-      .sram_dout  (sram_dout)
+      .*,
+      .tx_word(boot_tx_word),
+      .tx_load(boot_tx_load)
   );
 
   // Behavioural stand-in for imem_port (two IHP 64x16 SRAM banks, 128 words): synchronous
