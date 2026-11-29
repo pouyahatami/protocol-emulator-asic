@@ -26,6 +26,7 @@ Flag conflicts and update the lower-priority source.
 - Do not treat a research proposal as an accepted requirement.
 - Preserve unrelated worktree changes.
 - Change only files needed for the task.
+- Write every document as a Markdown (`.md`) file in this repository.
 - Add or update tests with behavioral changes.
 - Specify cycle timing, stalls, reset behavior, FIFO boundaries, and pin direction for externally visible behavior.
 - Never present an estimate as a synthesis, timing, formal, FPGA, or silicon result.
@@ -38,11 +39,17 @@ Flag conflicts and update the lower-priority source.
 - Use explicit widths and avoid implicit nets.
 - Declare signals and ports as `logic`. Use `wire` only for a net with more than one driver,
   and keep the top-level port list as the Tiny Tapeout template defines it.
+- Connect instance ports with `.*` when the connected signals have the same names as the ports.
+  Name only the ports that differ, for example `.*, .tx_word(boot_tx_word)`. Use `.port(signal)`
+  for every port only when no signal names match.
 - Keep clocked and combinational logic clearly separated.
 - Use nonblocking assignments in sequential logic.
 - Use the same file header in every source file.
-- Keep the module comment short: state what the module does and its key constraints. Put the
-  full explanation in the documentation, not in the source file.
+- Keep the module comment to one line that states what the module does. Put the explanation,
+  such as address decoding, latency, and key constraints, in a Markdown document under `docs/`,
+  not in the source file.
+- Avoid multi-line comments. Use one only when a short comment cannot capture a non-obvious
+  constraint, such as a timing hazard, and move any longer explanation to the Markdown document.
 - Give comments full sentences and explain intent or constraints, not obvious syntax.
 - Do not end a code comment with a period. Periods between sentences inside a comment stay.
 - Prefer lines at or below 100 characters.
