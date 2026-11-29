@@ -6,8 +6,8 @@
 `timescale 1ns/1ps
 `default_nettype none
 
-// Self-checking testbench for spi_slave. The testbench plays the RP2040 as an SPI mode 0
-//spi_slave drives the real bootloader, and the bootloader drives the two IHP 64x16 SRAM models
+// Self-checking testbench for spi_slave. The testbench plays the RP2040 as an SPI mode 0 master.
+// spi_slave drives the real bootloader, and the bootloader drives the two IHP 64x16 SRAM models
 // from the PDK through imem_port, as in the top level. A few unit tests drive tx_word and tx_load
 // directly instead of the bootloader
 //
