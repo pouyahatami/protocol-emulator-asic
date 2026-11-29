@@ -33,6 +33,18 @@ UART_RX_NO_WAIT = {
     RX_PUSH: 0x8020,   # push
 }
 
+# Official RP2040 uart_rx_mini, encoded with no side-set, so all 5 bits of the field are delay.
+# The SM runs 8 ticks per UART bit
+UART_RX = {
+    0: 0x2020,  # wait 0 pin 0
+    1: 0xEA27,  # set x, 7 [10]
+    2: 0x4001,  # in pins, 1
+    3: 0x0642,  # jmp x-- 2 [6]
+    4: 0x8020,  # push
+}
+UART_RX_WRAP_TOP = 4
+TICKS_PER_BIT = 8
+
 EXEC, STALL, DELAY = 0b01, 0b10, 0b11
 TX_PIN = 0
 
@@ -105,7 +117,8 @@ async def drive_rx_fifo(dut, fifo):
             fifo.q.append(data)
 
 
-async def start(dut, clkdiv=1, program=None, rx_fifo=None, in_base=0, in_shift_right=1):
+async def start(dut, clkdiv=1, program=None, rx_fifo=None, in_base=0, in_shift_right=1,
+                wrap_top=3, sideset_count=1, sideset_opt=1):
     """Reset, apply the UART TX configuration, and start the memory and FIFO drivers.
 
     Returns the TX FIFO. A test that checks received bytes passes its own RxFifo
@@ -119,10 +132,10 @@ async def start(dut, clkdiv=1, program=None, rx_fifo=None, in_base=0, in_shift_r
     dut.rst_n.value = 0
     dut.enable.value = 0
     dut.clkdiv.value = clkdiv
-    dut.wrap_top.value = 3
+    dut.wrap_top.value = wrap_top
     dut.wrap_bottom.value = 0
-    dut.sideset_count.value = 1
-    dut.sideset_opt.value = 1
+    dut.sideset_count.value = sideset_count
+    dut.sideset_opt.value = sideset_opt
     dut.sideset_base.value = TX_PIN
     dut.out_base.value = TX_PIN
     dut.out_count.value = 1
@@ -336,7 +349,8 @@ async def test_disable_holds_and_drops_delay(dut):
 
 # None of these is in the v0 subset
 ILLEGAL = {
-    "wait": 0x2000,
+    "wait_gpio": 0x2000,
+    "wait_irq": 0x2040,
     "mov": 0xA000,
     "push_noblock": 0x8000,
     "in_x": 0x4021,
@@ -351,8 +365,8 @@ ILLEGAL = {
 
 @cocotb.test()
 async def test_illegal_opcode_holds_pc_and_pins(dut):
-    """WAIT at address 0 never commits: PC stays 0, TX stays high, stalled stays 0."""
-    await start(dut, clkdiv=1, program={0: ILLEGAL["wait"]})
+    """WAIT GPIO at address 0 never commits: PC stays 0, TX stays high, stalled stays 0."""
+    await start(dut, clkdiv=1, program={0: ILLEGAL["wait_gpio"]})
     await enable(dut)
     for _ in range(4):
         state, pc, stalled = await next_tick(dut)
@@ -533,3 +547,125 @@ async def test_push_stalls_while_rx_full(dut):
     await FallingEdge(dut.clk)
     assert rx.q == [byte]
     assert int(dut.pc.value) == RX_SET_X
+
+
+async def drive_uart_line(dut, pin, bit_clocks, frames):
+    """Drive one input pin with UART frames, LSB first, each bit lasting bit_clocks clocks.
+
+    frames is a list of (idle_clocks, byte). The line is high for idle_clocks before each start
+    bit and stays high after the last stop bit. Every other pin reads 0
+    """
+    async def hold(level, clocks):
+        for _ in range(clocks):
+            await FallingEdge(dut.clk)
+            dut.pins_in.value = level << pin
+
+    for idle_clocks, byte in frames:
+        await hold(1, idle_clocks)
+        await hold(0, bit_clocks)
+        for bit in bits_lsb_first(byte):
+            await hold(bit, bit_clocks)
+        await hold(1, bit_clocks)
+
+
+async def run_uart_rx(dut, clkdiv, in_base, frames):
+    """Run the full UART RX program on pin in_base and return the bytes it pushed."""
+    rx = RxFifo(capacity=len(frames))
+    await start(dut, clkdiv=clkdiv, program=dict(UART_RX), rx_fifo=rx, in_base=in_base,
+                wrap_top=UART_RX_WRAP_TOP, sideset_count=0, sideset_opt=0)
+    dut.pins_in.value = 1 << in_base
+    await enable(dut)
+    bit_clocks = TICKS_PER_BIT * clkdiv
+    await cocotb.start_soon(drive_uart_line(dut, in_base, bit_clocks, frames))
+    await ClockCycles(dut.clk, 2 * bit_clocks)
+    await FallingEdge(dut.clk)
+    assert int(dut.unsupported.value) == 0
+    assert int(dut.pc.value) == 0, "the program returns to its WAIT after the last byte"
+    return rx.q
+
+
+@cocotb.test()
+async def test_uart_rx_program_clkdiv_1(dut):
+    """The full RP2040 UART RX program receives back-to-back and spaced bytes at clkdiv 1."""
+    rng = random.Random(0x0A11)
+    frames = [(0, 0x55), (0, 0x00), (0, 0xFF), (3, 0xA3)]
+    frames += [(rng.randrange(0, 20), rng.getrandbits(8)) for _ in range(12)]
+    assert await run_uart_rx(dut, 1, 0, frames) == [byte for _, byte in frames]
+
+
+@cocotb.test()
+async def test_uart_rx_program_clkdiv_3(dut):
+    """At clkdiv 3 the start edge falls at every phase within a tick, and in_base is 4."""
+    rng = random.Random(0x0A13)
+    frames = [(idle, rng.getrandbits(8)) for idle in (1, 2, 3, 4, 5, 6, 0, 0)]
+    assert await run_uart_rx(dut, 3, 4, frames) == [byte for _, byte in frames]
+
+
+@cocotb.test()
+async def test_wait_pin_stalls_with_side_set(dut):
+    """WAIT 1 PIN 3 with in_base 5 waits on pin 8 in STALL, applying side-set, then commits and
+    runs its delay from the tick where the pin matches."""
+    # wait 1 pin 3 side 0 [2], then set x, 1
+    program = {0: 0x32A3, 1: 0xE021}
+    await start(dut, clkdiv=2, program=program, in_base=5)
+    # Pin 3 is the index, not the pin, so driving it must not end the wait
+    dut.pins_in.value = 1 << 3
+    await enable(dut)
+
+    state, pc, stalled = await next_tick(dut)
+    assert (state, pc, stalled) == (EXEC, 0, 0)
+    assert await after_tick(dut) == 0, "side-set applies on the first waiting tick"
+    for _ in range(4):
+        state, pc, stalled = await next_tick(dut)
+        assert (state, pc, stalled) == (STALL, 0, 1)
+        assert await after_tick(dut) == 0
+
+    state, pc, stalled = await next_tick(dut)
+    dut.pins_in.value = 1 << 8
+    await ReadOnly()
+    assert int(dut.u_ctrl.commit.value) == 1, "the WAIT commits on the tick the pin matches"
+    await RisingEdge(dut.clk)
+
+    for _ in range(2):
+        state, pc, _ = await next_tick(dut)
+        assert (state, pc) == (DELAY, 1)
+    state, pc, _ = await next_tick(dut)
+    assert (state, pc) == (EXEC, 1)
+
+
+@cocotb.test()
+async def test_wait_polarity_zero(dut):
+    """WAIT 0 PIN 0 stalls while the pin is high and commits on the first tick it is low."""
+    # wait 0 pin 0, then set x, 1
+    program = {0: 0x2020, 1: 0xE021}
+    await start(dut, clkdiv=1, program=program)
+    dut.pins_in.value = 0xFFFFFF
+    await enable(dut)
+    for _ in range(3):
+        state, pc, _ = await next_tick(dut)
+        assert pc == 0
+        await after_tick(dut)
+    _, pc, _ = await next_tick(dut)
+    dut.pins_in.value = 0xFFFFFE
+    await after_tick(dut)
+    _, pc, _ = await next_tick(dut)
+    assert pc == 1
+
+
+@cocotb.test()
+async def test_wait_on_missing_pin(dut):
+    """Pins 24 to 31 read 0: WAIT 0 on one completes at once and WAIT 1 never completes."""
+    # wait 0 pin 30, then wait 1 pin 30
+    program = {0: 0x203E, 1: 0x20BE}
+    await start(dut, clkdiv=1, program=program)
+    dut.pins_in.value = 0xFFFFFF
+    await enable(dut)
+    state, pc, _ = await next_tick(dut)
+    assert (state, pc) == (EXEC, 0)
+    await after_tick(dut)
+    for _ in range(10):
+        _, pc, _ = await next_tick(dut)
+        assert pc == 1
+        await after_tick(dut)
+    assert int(dut.stalled.value) == 1
+    assert int(dut.unsupported.value) == 0

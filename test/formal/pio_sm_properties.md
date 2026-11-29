@@ -1,18 +1,18 @@
 # pio_sm formal properties
 
-- Status: P1 to P8 proven by k-induction, with `clkdiv` at most 3.
+- Status: P1 to P13 proven by k-induction, with `clkdiv` at most 3.
 - Module: [`src/pio/pio_sm.sv`](../../src/pio/pio_sm.sv) and every submodule it instantiates
 - Harness: [`pio_sm_formal.sv`](pio_sm_formal.sv), [`pio_sm.sby`](pio_sm.sby)
 
 The harness checks the whole state machine, not one submodule. The instruction word, the FIFO
 flags, the input pins, and the configuration are free on every cycle, so the solver may run any
-sequence of legal and illegal instructions. The properties cover the RX path: `IN PINS`, the
-ISR, `PUSH`, and the RX FIFO ports, as specified in
+sequence of legal and illegal instructions. The properties cover the RX path: `WAIT PIN`,
+`IN PINS`, the ISR, `PUSH`, and the RX FIFO ports, as specified in
 [control-fsm.md](../../docs/spec/control-fsm.md).
 
-The harness computes the `IN PINS` result from `pins_in`, `in_base`, and the old ISR, without
-using `pio_sm_pins_in`. A mistake in the pin rotation or the ISR shift therefore shows up as a
-difference from that reference.
+The harness computes the `IN PINS` result and the `WAIT PIN` level from `pins_in`, `in_base`,
+and the old ISR, without using `pio_sm_pins_in`. A mistake in the pin rotation or the ISR shift
+therefore shows up as a difference from that reference.
 
 The properties are concurrent SVA, read by the yosys-slang plugin. The open-source flow has no
 `|->` or `|=>`, so each "if A then B" is written `!A || B`. Some properties read internal
@@ -42,9 +42,14 @@ These hold on every cycle after the first.
 | P6 | After a committed `IN`, the ISR equals the reference: the old ISR shifted by `in_bits`, with the bits read from pin `(in_base + i) mod 32` shifted in. Pins 24 to 31 read 0. |
 | P7 | A tick in EXEC or STALL with a legal `PUSH` and `rxf_full` high leads to STALL. |
 | P8 | A tick in EXEC or STALL with a legal `PUSH` and `rxf_full` low raises `rxf_push` in that cycle. |
+| P9 | A tick in EXEC or STALL with a legal `WAIT` whose pin, `(in_base + index) mod 32`, differs from the polarity does not commit. |
+| P10 | That tick leads to STALL. |
+| P11 | A tick in EXEC or STALL with a legal `WAIT` whose pin matches the polarity commits. |
+| P12 | After a committed `WAIT`, the ISR, OSR, their counts, X, and Y hold. |
+| P13 | A `WAIT` commits only if its source is PIN. |
 
 P7 and P8 together say a `PUSH` waits exactly while the RX FIFO is full, and pushes on the
-first tick after it is not.
+first tick after it is not. P9 to P11 say the same for `WAIT` and its pin.
 
 ## Cover statements
 
@@ -55,6 +60,8 @@ first tick after it is not.
 | C3 | `rxf_push` while in STALL | Shows a stalled `PUSH` completes. |
 | C4 | A committed 8-bit `IN` with `in_base` above 16 and a non-zero input | Shows P6 is checked on a window that reaches the missing pins and wraps. |
 | C5 | `rxf_push` with an ISR count of 8 | Shows a full byte is pushed. |
+| C6 | A `WAIT` committing from STALL | Shows a waiting `WAIT` is released. |
+| C7 | A tick of `WAIT 1` on a matching pin with `in_base + index` at least 32 | Shows P11 is checked on a wrapped pin number. |
 
 Run from `test/formal`, as described in [how-to-verify.md](how-to-verify.md):
 
@@ -63,7 +70,7 @@ sby -f pio_sm.sby
 ```
 
 Result on 2026-11-29: `pio_sm_prove` passed basecase and induction, and `pio_sm_cover` reached
-C1 to C5. Seven copies of the RTL, each with one rule broken by hand, all failed
+C1 to C7. Twelve copies of the RTL, each with one rule broken by hand, all failed
 `pio_sm_prove`:
 
 | Change | Caught by |
@@ -75,3 +82,8 @@ C1 to C5. Seven copies of the RTL, each with one rule broken by hand, all failed
 | Pins 24 to 31 read 1 | P6 |
 | `PUSH IfFull` accepted as legal | P2 |
 | ISR shift direction flipped | P6 |
+| No stall for a `WAIT` whose pin does not match | P9 |
+| `WAIT` polarity inverted | P9 |
+| `WAIT` index ignored | P9 |
+| `WAIT` index cut to 4 bits | P9 |
+| Reserved `WAIT` source `11` accepted as legal | P13 |

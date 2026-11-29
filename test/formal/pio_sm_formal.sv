@@ -8,7 +8,7 @@
 
 // Formal wrapper for the whole pio_sm. The instruction word, FIFO flags, pins, and
 // configuration are free on every cycle, apart from a small clkdiv. The properties cover the
-// RX path through IN PINS, the ISR, and PUSH, and are listed in pio_sm_properties.md
+// RX path through WAIT PIN, IN PINS, the ISR, and PUSH, and are listed in pio_sm_properties.md
 module pio_sm_formal (
     input logic        clk,
     input logic        rst_n,
@@ -92,6 +92,20 @@ module pio_sm_formal (
     end
   end
 
+  // The only legal WAIT in v0 is WAIT PIN, with either polarity and any index
+  logic f_legal_wait;
+  logic f_wait_pol;
+  int   f_wait_pin;
+  logic f_wait_level;
+
+  assign f_legal_wait = (imem_data[15:13] == 3'b001) && (imem_data[6:5] == 2'b01);
+  assign f_wait_pol   = imem_data[7];
+  assign f_wait_pin   = (int'(in_base) + int'(imem_data[4:0])) % 32;
+  assign f_wait_level = (f_wait_pin < NumPins) ? pins_in[f_wait_pin] : 1'b0;
+
+  logic f_wait_tick;
+  assign f_wait_tick = enable && dut.tick && dut.on_instr && f_legal_wait;
+
   // ISR after a committed IN. The decoder only lets in_bits 1 to 8 commit. The 16-bit
   // intermediates keep a shift by 8 from wrapping
   logic [3:0]  f_in_count;
@@ -141,6 +155,19 @@ module pio_sm_formal (
   p8_push_when_space: assert property (@(posedge clk) disable iff (!f_past_valid)
       !(rst_n && enable && dut.tick && dut.on_instr && f_legal_push && !rxf_full)
       || rxf_push);
+  p9_wait_holds_on_mismatch: assert property (@(posedge clk) disable iff (!f_past_valid)
+      !(rst_n && f_wait_tick && (f_wait_level != f_wait_pol)) || !dut.commit);
+  p10_wait_mismatch_stalls: assert property (@(posedge clk) disable iff (!f_past_valid)
+      !$past(rst_n && f_wait_tick && (f_wait_level != f_wait_pol)) || stalled);
+  p11_wait_commits_on_match: assert property (@(posedge clk) disable iff (!f_past_valid)
+      !(rst_n && f_wait_tick && (f_wait_level == f_wait_pol)) || dut.commit);
+  p12_wait_writes_no_register: assert property (@(posedge clk) disable iff (!f_past_valid)
+      !$past(rst_n && dut.commit && dut.is_wait)
+      || ((rxf_data == $past(rxf_data)) && (dut.isr_count == $past(dut.isr_count))
+          && (dut.osr == $past(dut.osr)) && (dut.osr_count == $past(dut.osr_count))
+          && (dut.x == $past(dut.x)) && (dut.y == $past(dut.y))));
+  p13_commit_only_legal_wait: assert property (@(posedge clk) disable iff (!f_past_valid)
+      !(dut.commit && (imem_data[15:13] == 3'b001)) || f_legal_wait);
 
   // Cover statements: the solver must find a trace that reaches each one. A cover that cannot
   // be reached means the assumptions are too strict
@@ -155,6 +182,11 @@ module pio_sm_formal (
       && (f_in_data != 8'd0));
   c5_full_isr_pushed: cover property (@(posedge clk) disable iff (!f_past_valid)
       rst_n && rxf_push && (dut.isr_count == 4'd8));
+  c6_wait_released_after_stall: cover property (@(posedge clk) disable iff (!f_past_valid)
+      rst_n && stalled && f_legal_wait && dut.commit);
+  c7_wait_1_pin_wraps: cover property (@(posedge clk) disable iff (!f_past_valid)
+      rst_n && f_wait_tick && f_wait_pol && (f_wait_level == 1'b1)
+      && ((int'(in_base) + int'(imem_data[4:0])) >= 32));
 
 endmodule
 

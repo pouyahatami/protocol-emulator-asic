@@ -13,10 +13,10 @@ SETTLE_NS = 1
 # Every legal side-set configuration: sideset_count + sideset_opt <= 5
 CONFIGS = [(count, opt) for opt in (0, 1) for count in range(6) if count + opt <= 5]
 
-FLAGS = ("is_jmp", "is_in", "is_out", "is_push", "is_pull", "is_set")
+FLAGS = ("is_jmp", "is_wait", "is_in", "is_out", "is_push", "is_pull", "is_set")
 FIELDS = FLAGS + (
     "side_en", "side_val", "delay_val", "jmp_cond", "jmp_addr",
-    "set_dest", "set_data", "out_dest", "out_bits", "in_src", "in_bits", "block", "unsup_instr",
+    "wait_pol", "wait_src", "wait_index", "set_dest", "set_data", "out_dest", "out_bits", "in_src", "in_bits", "block", "unsup_instr",
 )
 
 
@@ -28,6 +28,7 @@ def reference(instr, sideset_count, sideset_opt):
     delay_bits = 5 - sideset_count - sideset_opt
     return {
         "is_jmp": int(op == 0b000),
+        "is_wait": int(op == 0b001),
         "is_in": int(op == 0b010),
         "is_out": int(op == 0b011),
         "is_push": int(op == 0b100 and not args & 0x80),
@@ -38,6 +39,9 @@ def reference(instr, sideset_count, sideset_opt):
         "delay_val": ds_field & ((1 << delay_bits) - 1),
         "jmp_cond": args >> 5,
         "jmp_addr": args & 0x1F,
+        "wait_pol": args >> 7,
+        "wait_src": (args >> 5) & 0b11,
+        "wait_index": args & 0x1F,
         "set_dest": args >> 5,
         "set_data": args & 0x1F,
         "out_dest": args >> 5,
@@ -54,6 +58,9 @@ def v0_legal(op, args):
     field_a, field_b = args >> 5, args & 0x1F
     if op == 0b000:
         return field_a in (0b000, 0b010)
+    if op == 0b001:
+        # WAIT PIN with either polarity in args[7] and any index
+        return field_a & 0b011 == 0b01
     if op == 0b010:
         return field_a == 0b000 and 1 <= field_b <= 8
     if op == 0b011:
@@ -106,11 +113,10 @@ async def test_uart_tx_program(dut):
 
 @cocotb.test()
 async def test_uart_rx_words(dut):
-    """The IN, PUSH, SET, and JMP words of the UART RX program decode with no side-set.
-
-    The program's first word, wait 0 pin 0, is not in this version
-    """
+    """Every word of the RP2040 UART RX program decodes with no side-set."""
     program = {
+        0x2020: {"is_wait": 1, "delay_val": 0, "wait_pol": 0, "wait_src": 0b01,
+                 "wait_index": 0, "unsup_instr": 0},
         0xEA27: {"is_set": 1, "delay_val": 10, "set_dest": 0b001, "set_data": 7,
                  "unsup_instr": 0},
         0x4001: {"is_in": 1, "delay_val": 0, "in_src": 0b000, "in_bits": 1, "unsup_instr": 0},
@@ -151,6 +157,7 @@ async def test_one_flag_per_opcode(dut):
     """
     own_flag = {
         (0b000, 0): "is_jmp", (0b000, 1): "is_jmp",
+        (0b001, 0): "is_wait", (0b001, 1): "is_wait",
         (0b010, 0): "is_in", (0b010, 1): "is_in",
         (0b011, 0): "is_out", (0b011, 1): "is_out",
         (0b100, 0): "is_push", (0b100, 1): "is_pull",
@@ -171,7 +178,8 @@ async def test_one_flag_per_opcode(dut):
 async def test_unsupported_instructions(dut):
     """Every encoding outside the v0 subset raises unsup_instr, and the legal words do not."""
     illegal = {
-        "wait": 0x2000, "mov": 0xA000, "irq": 0xC000,
+        "wait_gpio": 0x2000, "wait_irq": 0x2040, "wait_reserved_src": 0x2060,
+        "wait_1_gpio": 0x2080, "mov": 0xA000, "irq": 0xC000,
         "in_x": 0x4021, "in_null": 0x4061, "in_pins_0": 0x4000, "in_pins_9": 0x4009,
         "push_noblock": 0x8000, "push_iffull": 0x8060, "push_reserved_bits": 0x8021,
         "pull_noblock": 0x8080, "pull_ifempty": 0x80E0, "pull_reserved_bits": 0x80A1,
@@ -183,7 +191,7 @@ async def test_unsupported_instructions(dut):
         got = await decode(dut, instr, 1, 1)
         assert got["unsup_instr"] == 1, f"{name} ({instr:#06x}) must be unsupported"
     legal = (0x9FA0, 0xF727, 0x6001, 0x0642, 0x0002, 0xF041, 0x6008,
-             0x4001, 0x4008, 0x8020)
+             0x4001, 0x4008, 0x8020, 0x2020, 0x20A3, 0x203F, 0x20BF)
     for instr in legal:
         await check(dut, instr, 1, 1, {"unsup_instr": 0})
 

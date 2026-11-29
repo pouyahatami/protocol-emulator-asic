@@ -17,6 +17,7 @@ module pio_sm_decode (
 
     // One flag per v0 instruction, so no other module needs the raw opcode
     output logic        is_jmp,
+    output logic        is_wait,
     output logic        is_in,
     output logic        is_out,
     output logic        is_push,
@@ -30,6 +31,9 @@ module pio_sm_decode (
 
     output logic [2:0]  jmp_cond,
     output logic [4:0]  jmp_addr,
+    output logic        wait_pol,
+    output logic [1:0]  wait_src,
+    output logic [4:0]  wait_index,
     output logic [2:0]  set_dest,
     output logic [4:0]  set_data,
     output logic [2:0]  out_dest,
@@ -49,6 +53,7 @@ module pio_sm_decode (
   logic [7:0] args;
   logic [2:0] delay_bits;
   logic       legal_jmp;
+  logic       legal_wait;
   logic       legal_in;
   logic       legal_out;
   logic       legal_push;
@@ -68,27 +73,33 @@ module pio_sm_decode (
   assign side_en    = sideset_opt ? ds_field[4] : (sideset_count != 3'd0);
 
   assign is_jmp  = (op == OpJmp);
+  assign is_wait = (op == OpWait);
   assign is_in   = (op == OpIn);
   assign is_out  = (op == OpOut);
   assign is_push = (op == OpPushPull) && !args[7];
   assign is_pull = (op == OpPushPull) && args[7];
   assign is_set  = (op == OpSet);
 
-  assign jmp_cond = args[7:5];
-  assign jmp_addr = args[4:0];
-  assign set_dest = args[7:5];
-  assign set_data = args[4:0];
-  assign out_dest = args[7:5];
-  assign out_bits = args[4:0];
-  assign in_src   = args[7:5];
-  assign in_bits  = args[4:0];
+  assign jmp_cond   = args[7:5];
+  assign jmp_addr   = args[4:0];
+  assign wait_pol   = args[7];
+  assign wait_src   = args[6:5];
+  assign wait_index = args[4:0];
+  assign set_dest   = args[7:5];
+  assign set_data   = args[4:0];
+  assign out_dest   = args[7:5];
+  assign out_bits   = args[4:0];
+  assign in_src     = args[7:5];
+  assign in_bits    = args[4:0];
   // Qualified by the opcode so the PUSH and PULL stall terms cannot pick up bit 5 of another
   // opcode
-  assign block    = (op == OpPushPull) && args[5];
+  assign block      = (op == OpPushPull) && args[5];
 
-  // WAIT, MOV, IRQ, PUSH and PULL variants, and unimplemented conditions, sources,
-  // destinations, and bit counts all fall through to unsup_instr
+  // MOV, IRQ, PUSH and PULL variants, and unimplemented conditions, sources, destinations,
+  // and bit counts all fall through to unsup_instr
   assign legal_jmp   = is_jmp && ((jmp_cond == JmpAlways) || (jmp_cond == JmpXDec));
+  // Any polarity and index. GPIO needs an absolute pin select and IRQ needs IRQ flags
+  assign legal_wait  = is_wait && (wait_src == WaitSrcPin);
   assign legal_in    = is_in && (in_src == InSrcPins) &&
                        (in_bits >= 5'd1) && (in_bits <= 5'd8);
   assign legal_out   = is_out && (out_dest == OutDestPins) &&
@@ -98,8 +109,8 @@ module pio_sm_decode (
   assign legal_push  = is_push && block && !args[6] && (args[4:0] == 5'd0);
   assign legal_pull  = is_pull && block && !args[6] && (args[4:0] == 5'd0);
   assign legal_set   = is_set && ((set_dest == SetDestX) || (set_dest == SetDestY));
-  assign unsup_instr = !(legal_jmp || legal_in || legal_out || legal_push || legal_pull ||
-                         legal_set);
+  assign unsup_instr = !(legal_jmp || legal_wait || legal_in || legal_out || legal_push ||
+                         legal_pull || legal_set);
 
 endmodule
 

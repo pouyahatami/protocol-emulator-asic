@@ -64,6 +64,7 @@ module pio_sm (
   logic        unsup_instr;
 
   logic        is_jmp;
+  logic        is_wait;
   logic        is_in;
   logic        is_out;
   logic        is_push;
@@ -74,6 +75,10 @@ module pio_sm (
   logic [4:0]  delay_val;
   logic [2:0]  jmp_cond;
   logic [4:0]  jmp_addr;
+  logic        wait_pol;
+  logic [1:0]  wait_src;
+  logic [4:0]  wait_index;
+  logic        wait_cond;
   logic [2:0]  set_dest;
   logic [4:0]  set_data;
   logic [2:0]  out_dest;
@@ -93,7 +98,10 @@ module pio_sm (
   logic [7:0]  in_data;
 
   assign imem_addr = pc;
-  assign stall     = (is_pull && block && txf_empty) || (is_push && block && rxf_full);
+  assign stall     = (is_pull && block && txf_empty) || (is_push && block && rxf_full) ||
+                     (is_wait && !wait_cond);
+  // WAIT PIN is the only legal WAIT source in v0, so the decoder has already rejected the others
+  assign wait_cond = (pins_rel[wait_index] == wait_pol);
   assign txf_pop   = commit && is_pull;
   assign rxf_push  = commit && is_push;
   assign rxf_data  = isr;
@@ -158,6 +166,7 @@ module pio_sm (
       .sideset_count (sideset_count),
       .sideset_opt   (sideset_opt),
       .is_jmp        (is_jmp),
+      .is_wait       (is_wait),
       .is_in         (is_in),
       .is_out        (is_out),
       .is_push       (is_push),
@@ -168,6 +177,9 @@ module pio_sm (
       .delay_val     (delay_val),
       .jmp_cond      (jmp_cond),
       .jmp_addr      (jmp_addr),
+      .wait_pol      (wait_pol),
+      .wait_src      (wait_src),
+      .wait_index    (wait_index),
       .set_dest      (set_dest),
       .set_data      (set_data),
       .out_dest      (out_dest),

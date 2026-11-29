@@ -2,8 +2,8 @@
 
 - Status: Accepted.
 - Written: 2026-10-24. Accepted: 2026-10-25.
-- Scope: one SM, the subset needed for UART TX, plus `IN PINS` and `PUSH` for UART RX.
-  `WAIT` is not in this version yet.
+- Scope: one SM, the subset needed for UART TX, plus `WAIT PIN`, `IN PINS`, and `PUSH` for
+  UART RX.
 - Related: the UART TX program, SM requirements, ADR-001 (SM count), and the RP2040 PIO note in
   [`protocol-emulator-research`](https://github.com/pouyahatami/protocol-emulator-research).
   The SM module and control FSM diagrams live there too.
@@ -105,7 +105,7 @@ so the FIFO's overflow flag cannot be set by this SM.
 
 | Port | Dir | Width | Type | Meaning |
 |---|---|---|---|---|
-| `pins_in` | in | 24 | Synchronized | Pin levels after the top level's 2-flop synchronizers, so 2 clocks old. Read by `IN PINS`. |
+| `pins_in` | in | 24 | Synchronized | Pin levels after the top level's 2-flop synchronizers, so 2 clocks old. Read by `IN PINS` and `WAIT PIN`. |
 | `pins_out` | out | 24 | Registered | Value this SM wants on each pin. Reset: all 1, so UART TX idles high. |
 | `pins_oe` | out | 24 | Registered | 1 = this SM drives the pin. Reset: all 0. Only matters on the 8 bidirectional pins. |
 | `stalled` | out | 1 | From state register | 1 while the FSM is in STALL. |
@@ -134,8 +134,9 @@ argument fields, and at most one flag is 1.
 
 | Signal | Width | Bits | Meaning |
 |---|---|---|---|
-| `op` | 3 | `[15:13]` | Opcode: `000` JMP, `010` IN, `011` OUT, `100` PUSH/PULL, `111` SET. |
+| `op` | 3 | `[15:13]` | Opcode: `000` JMP, `001` WAIT, `010` IN, `011` OUT, `100` PUSH/PULL, `111` SET. |
 | `is_jmp` | 1 | `op == 000` | Instruction is `JMP`. |
+| `is_wait` | 1 | `op == 001` | Instruction is `WAIT`. |
 | `is_in` | 1 | `op == 010` | Instruction is `IN`. |
 | `is_out` | 1 | `op == 011` | Instruction is `OUT`. |
 | `is_push` | 1 | `op == 100 && !args[7]` | Instruction is `PUSH`. |
@@ -148,6 +149,9 @@ argument fields, and at most one flag is 1.
 | `delay_val` | 0–5 | From `ds_field` | The low `5 − sideset_count − sideset_opt` bits. |
 | `jmp_cond` | 3 | `args[7:5]` | `000` always, `010` X-- (jump if X ≠ 0). |
 | `jmp_addr` | 5 | `args[4:0]` | Jump target. |
+| `wait_pol` | 1 | `args[7]` | `WAIT` polarity: the level to wait for. |
+| `wait_src` | 2 | `args[6:5]` | `WAIT` source. `00` GPIO, `01` PIN, `10` IRQ. Only PIN is supported. |
+| `wait_index` | 5 | `args[4:0]` | `WAIT PIN` index, relative to `in_base`. |
 | `set_dest` | 3 | `args[7:5]` | `001` X, `010` Y, `000` pins. |
 | `set_data` | 5 | `args[4:0]` | Immediate value. |
 | `out_dest` | 3 | `args[7:5]` | `000` pins. |
@@ -164,7 +168,8 @@ With UART TX settings (`sideset_opt = 1`, `sideset_count = 1`): `ds_field[4]` is
 
 | Signal | Width | Type | Meaning |
 |---|---|---|---|
-| `stall` | 1 | Combinational | `(is_pull && block && txf_empty) \|\| (is_push && block && rxf_full)`. |
+| `stall` | 1 | Combinational | `(is_pull && block && txf_empty) \|\| (is_push && block && rxf_full) \|\| (is_wait && !wait_cond)`. |
+| `wait_cond` | 1 | Combinational | `pins_rel[wait_index] == wait_pol`. The `WAIT` may complete this tick. |
 | `delay_cnt` | 5 | Register | Delay ticks left. Reset 0. |
 | `delay_last` | 1 | Combinational | `delay_cnt == 1`. |
 | `pc` | 5 | Register | Reset 0. ← `next_pc` when `pc_advance = 1`, else holds. |
@@ -176,13 +181,14 @@ With UART TX settings (`sideset_opt = 1`, `sideset_count = 1`): `ds_field[4]` is
 | Instruction | Legal when |
 |---|---|
 | JMP | `jmp_cond` is always (`000`) or X-- (`010`) |
+| WAIT | source is PIN (`01`), with either polarity and any index 0–31 |
 | IN | source is pins (`000`) and `in_bits` is 1–8 |
 | OUT | dest is pins (`000`) and `out_bits` is 1–8 |
 | PUSH | `args == 0010_0000`: blocking, IfFull (`args[6]`) clear, reserved `args[4:0]` zero |
 | PULL | `args == 1010_0000`: blocking, IfEmpty (`args[6]`) clear, reserved `args[4:0]` zero |
 | SET | dest is X (`001`) or Y (`010`) |
 
-WAIT, MOV, IRQ, IN from any source but pins, non-blocking PUSH or PULL, PUSH IfFull, PULL
+WAIT GPIO, WAIT IRQ, the reserved WAIT source `11`, MOV, IRQ, IN from any source but pins, non-blocking PUSH or PULL, PUSH IfFull, PULL
 IfEmpty, PUSH or PULL with reserved bits set, SET PINS, other JMP conditions, and IN or OUT bit
 counts outside 1–8 are illegal in v0. The decoder computes
 `unsup_instr`. The FSM holds PC in EXEC with no strobes, so side-set does not
@@ -242,6 +248,16 @@ The input pin view is combinational from `pins_in` and `in_base`:
 `pins_in` is 2 clocks old, so `IN PINS` on a tick samples the pin levels from 2 clocks before
 that tick's edge.
 
+`WAIT PIN` reads the same view. `WAIT pol PIN n` stalls on every tick where pin
+`(in_base + n) mod 32` differs from `pol`, and commits on the first tick where it matches:
+
+- It writes no register. Its commit only advances PC and starts its delay, so the delay counts
+  from the tick the condition is met, as on RP2040.
+- Side-set applies on every waiting tick, as for any stall.
+- The condition is checked only on ticks. A pulse on the pin between two ticks is missed.
+- Pins 24 to 31 read 0, so `WAIT 0` on them completes on the first tick and `WAIT 1` on them
+  never completes.
+
 ## Control FSM
 
 A Mealy machine: outputs depend on the current state and inputs in the same cycle, and
@@ -281,7 +297,6 @@ Terms added to `stall` later:
 
 | Term | Needed by |
 |---|---|
-| `is_wait && !wait_cond` | UART RX |
 | `is_out && autopull && osr_empty && txf_empty` | Autopull, if adopted |
 
 ### Outputs

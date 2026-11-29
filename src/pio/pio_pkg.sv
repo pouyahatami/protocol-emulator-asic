@@ -23,6 +23,9 @@ package pio_pkg;
   localparam logic [2:0] JmpAlways = 3'b000;
   localparam logic [2:0] JmpXDec   = 3'b010;
 
+  // WAIT source, instr[6:5]
+  localparam logic [1:0] WaitSrcPin = 2'b01;
+
   // SET destination, instr[7:5]
   localparam logic [2:0] SetDestX = 3'b001;
   localparam logic [2:0] SetDestY = 3'b010;
