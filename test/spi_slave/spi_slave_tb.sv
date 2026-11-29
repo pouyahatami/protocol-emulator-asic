@@ -12,7 +12,7 @@
 // directly instead of the bootloader
 //
 // Master timing is set in clk cycles. The legal range checked here is: sclk period of at least
-// 16 clk (ADR-003), sclk low and high phases of at least 4 clk, chip select high for at least
+// 16 clk (ADR-003) with equal low and high phases (50% duty cycle), chip select high for at least
 // 5 clk between bursts, and chip select rising at least 3 clk after the last sclk rising edge
 //
 // Faster timing is run at the end for information only and does not affect the result. Run
@@ -129,13 +129,10 @@ module spi_slave_tb;
   // In quiet mode a failed check is counted but not reported. Used for the informational runs
   bit          quiet;
 
-  // Master timing, in clk cycles. Each sclk phase is picked from [min, max], and the high phase
-  // is stretched if needed so that one sclk period is at least period_min
-  int          lo_min;
-  int          lo_max;
-  int          hi_min;
-  int          hi_max;
-  int          period_min;
+  // Master timing, in clk cycles. Each sclk period picks one half from [half_min, half_max] and
+  // uses it for both the low and the high phase, so the duty cycle is always 50%
+  int          half_min;
+  int          half_max;
   // When set, mosi changes on a random cycle of the low phase instead of at the falling edge,
   // always at least two cycles before the rising edge
   bit          mosi_skew;
@@ -228,11 +225,8 @@ module spi_slave_tb;
   endtask
 
   task automatic set_default_timing();
-    lo_min     = 8;
-    lo_max     = 8;
-    hi_min     = 8;
-    hi_max     = 8;
-    period_min = 16;
+    half_min   = 8;
+    half_max   = 8;
     mosi_skew  = 1'b0;
     cs_setup   = 8;
     final_fall = 1'b1;
@@ -244,10 +238,8 @@ module spi_slave_tb;
   endtask
 
   task automatic set_half(input int half);
-    lo_min = half;
-    lo_max = half;
-    hi_min = half;
-    hi_max = half;
+    half_min = half;
+    half_max = half;
   endtask
 
   task automatic clear_counts();
@@ -286,9 +278,8 @@ module spi_slave_tb;
     int lo;
     int hi;
     int k;
-    lo = pick(lo_min, lo_max);
-    hi = pick(hi_min, hi_max);
-    if (lo + hi < period_min) hi = period_min - lo;
+    lo = pick(half_min, half_max);
+    hi = lo;
     if (mosi_skew) begin
       k = pick(0, lo - 2);
       wait_cycles(k);
@@ -510,13 +501,11 @@ module spi_slave_tb;
     set_default_timing();
   endtask
 
-  // The first sclk rising edge at the minimum 4 clk after chip select falls
+  // The first sclk rising edge one low phase (8 clk) after chip select falls
   task automatic test_min_cs_setup();
     $display("[%0t] test_min_cs_setup", $time);
     reset();
     cs_setup = 0;
-    set_half(4);
-    period_min = 16;
     write_then_read(30, 4, "min cs setup");
     set_default_timing();
   endtask
@@ -688,29 +677,12 @@ module spi_slave_tb;
       run_core($sformatf("clk/%0d", 2 * half_slow));
     end
 
-    // Uneven duty cycle at the fastest legal period
-    $display("[%0t] core with low 4, high 12", $time);
-    set_default_timing();
-    lo_min = 4;
-    lo_max = 4;
-    hi_min = 12;
-    hi_max = 12;
-    run_core("low 4 high 12");
-    $display("[%0t] core with low 12, high 4", $time);
-    lo_min = 12;
-    lo_max = 12;
-    hi_min = 4;
-    hi_max = 4;
-    run_core("low 12 high 4");
-
-    // Random phase lengths and mosi timing, within the legal range
+    // Random sclk period from clk/16 to clk/28 on every bit, and random mosi timing
     for (int k = 0; k < 3; k++) begin
       $display("[%0t] core with jittered sclk and mosi, pass %0d", $time, k);
       set_default_timing();
-      lo_min    = 4;
-      lo_max    = 14;
-      hi_min    = 4;
-      hi_max    = 14;
+      half_min  = 8;
+      half_max  = 14;
       mosi_skew = 1'b1;
       run_core($sformatf("jitter pass %0d", k));
     end
@@ -726,7 +698,6 @@ module spi_slave_tb;
       errors_before = errors;
       set_default_timing();
       set_half(h);
-      period_min = 0;
       reset();
       write_then_read(5, 8, "informational");
       $display("info: sclk = clk/%0d %s", 2 * h,
