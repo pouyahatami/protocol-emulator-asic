@@ -26,6 +26,7 @@ Flag conflicts and update the lower-priority source.
 - Do not treat a research proposal as an accepted requirement.
 - Preserve unrelated worktree changes.
 - Change only files needed for the task.
+- Write every document as a Markdown (`.md`) file in this repository.
 - Add or update tests with behavioral changes.
 - Specify cycle timing, stalls, reset behavior, FIFO boundaries, and pin direction for externally visible behavior.
 - Never present an estimate as a synthesis, timing, formal, FPGA, or silicon result.
@@ -38,6 +39,9 @@ Flag conflicts and update the lower-priority source.
 - Use explicit widths and avoid implicit nets.
 - Declare signals and ports as `logic`. Use `wire` only for a net with more than one driver,
   and keep the top-level port list as the Tiny Tapeout template defines it.
+- Connect instance ports with `.*` when the connected signals have the same names as the ports.
+  Name only the ports that differ, for example `.*, .tx_word(boot_tx_word)`. Use `.port(signal)`
+  for every port only when no signal names match.
 - Keep clocked and combinational logic clearly separated.
 - Use nonblocking assignments in sequential logic.
 - Use the same file header in every source file.
