@@ -7,9 +7,9 @@
 `default_nettype none
 
 // Self-checking testbench for spi_slave. The testbench plays the RP2040 as an SPI mode 0
-// master, MSB first, with chip select held low for a whole burst. spi_slave drives the real
-// bootloader, and the bootloader drives a behavioural SRAM with one cycle of read latency. A
-// few unit tests drive tx_word and tx_load directly instead of the bootloader
+//spi_slave drives the real bootloader, and the bootloader drives the two IHP 64x16 SRAM models
+// from the PDK through imem_port, as in the top level. A few unit tests drive tx_word and tx_load
+// directly instead of the bootloader
 //
 // Master timing is set in clk cycles. The legal range checked here is: sclk period of at least
 // 16 clk (ADR-003), sclk low and high phases of at least 4 clk, chip select high for at least
@@ -70,17 +70,56 @@ module spi_slave_tb;
       .tx_load(boot_tx_load)
   );
 
-  // Behavioural stand-in for imem_port (two IHP 64x16 SRAM banks, 128 words): synchronous
-  // write, and read data that appears after the edge that samples the read and holds until the
-  // next read
-  logic [15:0] sram_mem [DEPTH];
+  // Macro side of imem_port
+  logic        mem0_men;
+  logic        mem1_men;
+  logic        mem_wen;
+  logic        mem_ren;
+  logic [5:0]  mem_addr;
+  logic [15:0] mem_din;
+  logic [15:0] mem0_dout;
+  logic [15:0] mem1_dout;
 
-  always_ff @(posedge clk) begin
-    if (sram_men) begin
-      if (sram_wen) sram_mem[sram_addr] <= sram_din;
-      if (sram_ren) sram_dout <= sram_mem[sram_addr];
-    end
-  end
+  // The bootloader's sram_* signals drive the access port, and the mem* signals match by name
+  imem_port imem_port_instance (
+      .*,
+      .men (sram_men),
+      .wen (sram_wen),
+      .ren (sram_ren),
+      .addr(sram_addr),
+      .din (sram_din),
+      .dout(sram_dout)
+  );
+
+  // A_DLY must be tied high per the datasheet; the PDK model stops the simulation otherwise
+  RM_IHPSG13_1P_64x16_c2 imem0_instance (
+      .A_CLK (clk),
+      .A_MEN (mem0_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem0_dout)
+  );
+
+  RM_IHPSG13_1P_64x16_c2 imem1_instance (
+      .A_CLK (clk),
+      .A_MEN (mem1_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem1_dout)
+  );
+
+  // Reads a word straight from the PDK models' storage. Address bit 6 selects imem1, as in
+  // imem_port
+  function automatic logic [15:0] sram_word(input int a);
+    return a[6] ? imem1_instance.i_SRAM_1P_behavioral.memory[a[5:0]]
+                : imem0_instance.i_SRAM_1P_behavioral.memory[a[5:0]];
+  endfunction
 
   initial clk = 1'b0;
   always #(CLK_PERIOD_NS / 2) clk = ~clk;
@@ -323,9 +362,9 @@ module spi_slave_tb;
     if (write_count != n)
       fail($sformatf("%s: %0d SRAM writes, expected %0d", name, write_count, n));
     for (int i = 0; i < n && i < DEPTH; i++) begin
-      if (sram_mem[(addr + n - 1 - i) % DEPTH] !== expected_mem[(addr + n - 1 - i) % DEPTH])
+      if (sram_word((addr + n - 1 - i) % DEPTH) !== expected_mem[(addr + n - 1 - i) % DEPTH])
         fail($sformatf("%s: SRAM[%0d] holds %h, expected %h", name, (addr + n - 1 - i) % DEPTH,
-                       sram_mem[(addr + n - 1 - i) % DEPTH],
+                       sram_word((addr + n - 1 - i) % DEPTH),
                        expected_mem[(addr + n - 1 - i) % DEPTH]));
     end
   endtask
