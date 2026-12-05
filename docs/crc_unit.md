@@ -104,8 +104,10 @@ reference RTL and the Python model. Still to confirm against USB 2.0 §8.3.5.
 
 ## Verification
 
-`test/crc_unit/crc_unit_tb.sv` is self-checking. Run it from `test/crc_unit/` with
-`vsim -do run.do`. It also runs in Icarus Verilog with `iverilog -g2012`. It reads the register
+`test/crc_unit/crc_unit_tb.sv` is self-checking. From the repository root, `make test-crc-unit`
+runs it in Icarus Verilog, and `make test` runs it after the cocotb suite. Either target fails
+unless the testbench prints its `PASS` summary. In Questa, run it from `test/crc_unit/` with
+`vsim -do run.do`. It reads the register
 through the hierarchy as `crc_unit_instance.crc_q`. It tests `crc_ok` only at end of packet,
 after the sent CRC field, because the receiver samples it only there. It checks:
 
