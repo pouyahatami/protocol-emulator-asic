@@ -137,6 +137,27 @@ module crc_unit_tb;
     send_field_lsb_first(token_fields, 11);
   endtask
 
+  // Sends the low bit_count bits of value, most significant first, as CAN sends every field
+  task automatic send_field_msb_first(input logic [63:0] value, input int bit_count);
+    for (int bit_index = bit_count - 1; bit_index >= 0; bit_index--) begin
+      send_bit(value[bit_index]);
+    end
+  endtask
+
+  // Sends the 35 bits of a classic CAN standard data frame with two data bytes that its CRC15
+  // covers: SOF, identifier, RTR, IDE, r0, DLC, and data. Inverts the bit at flip_bit_index,
+  // counted in wire order from SOF. A negative flip_bit_index flips no bit
+  task automatic send_can_frame_fields(input logic [10:0] identifier,
+                                       input logic [15:0] data_bytes,
+                                       input int          flip_bit_index);
+    logic [34:0] frame_bits;
+    frame_bits = {1'b0, identifier, 1'b0, 1'b0, 1'b0, 4'd2, data_bytes};
+    if (flip_bit_index >= 0 && flip_bit_index < 35) begin
+      frame_bits[34 - flip_bit_index] = ~frame_bits[34 - flip_bit_index];
+    end
+    send_field_msb_first(frame_bits, 35);
+  endtask
+
   initial begin
     rst_n              = 1'b0;
     crc_start          = 1'b0;
@@ -191,9 +212,31 @@ module crc_unit_tb;
     send_field_lsb_first(16'h001D, 5);
     check_crc_ok("CRC5 with one flipped token bit", 1'b0);
 
-    // Test 5, register control with CRC16 USB settings: the register holds while bit_valid is low.
+    // Test 5, CRC15 classic CAN: an error-free data frame with identifier 0x123 and data bytes
+    // 0x11 0x22 is accepted. CAN starts the register at 0 and does not invert the CRC, so the
+    // residue is 0. 0x04B7 comes from a reference model that reproduces the catalogue value 0x059E
+    $display("Test 5: CRC15 classic CAN, error-free data frame is accepted");
+    configure(5'd15, 16'h4599, 16'h0000, 16'h0000);  // crc_width, generator_poly, crc_init_value, expected_remainder
+    start_crc();
+    check_crc_register("CRC15 crc_start loads crc_init_value", 16'h0000);
+    send_can_frame_fields(11'h123, 16'h1122, -1);
+    check_crc_register("CRC15 over the frame fields", 16'h04B7);
+    // The CRC15 field the transmitter appends to this frame, sent one bit at a time from bit 14
+    send_field_msb_first(16'h04B7, 15);
+    check_crc_and_crc_ok("CRC15 expected remainder after the sent CRC", 16'h0000, 1'b1);
+
+    // Test 6, CRC15 classic CAN: the same data frame with bit 5 flipped is rejected
+    $display("Test 6: CRC15 classic CAN, data frame with one flipped bit is rejected");
+    configure(5'd15, 16'h4599, 16'h0000, 16'h0000);  // crc_width, generator_poly, crc_init_value, expected_remainder
+    start_crc();
+    send_can_frame_fields(11'h123, 16'h1122, 5);
+    // The CRC15 field the transmitter appends to this frame, sent one bit at a time from bit 14
+    send_field_msb_first(16'h04B7, 15);
+    check_crc_ok("CRC15 with one flipped frame bit", 1'b0);
+
+    // Test 7, register control with CRC16 USB settings: the register holds while bit_valid is low.
     // From 0xFFFF a 1 bit does not XOR the generator polynomial, so the register shifts to 0xFFFE
-    $display("Test 5: register control, register holds while bit_valid is low");
+    $display("Test 7: register control, register holds while bit_valid is low");
     configure(5'd16, 16'h8005, 16'hFFFF, 16'h800D);  // crc_width, generator_poly, crc_init_value, expected_remainder
     start_crc();
     send_bit(1'b1);
@@ -202,9 +245,9 @@ module crc_unit_tb;
     repeat (3) @(negedge clk);
     check_crc_register("register holds while bit_valid is low", 16'hFFFE);
 
-    // Test 6, register control: with crc_start and bit_valid high together, the register reloads
-    // 0xFFFF instead of shifting. Starts from the 0xFFFE that test 5 leaves
-    $display("Test 6: register control, crc_start takes priority over bit_valid");
+    // Test 8, register control: with crc_start and bit_valid high together, the register reloads
+    // 0xFFFF instead of shifting. Starts from the 0xFFFE that test 7 leaves
+    $display("Test 8: register control, crc_start takes priority over bit_valid");
     @(negedge clk);
     crc_start = 1'b1;
     bit_valid = 1'b1;
@@ -214,8 +257,8 @@ module crc_unit_tb;
     bit_valid      = 1'b0;
     check_crc_register("crc_start takes priority over bit_valid", 16'hFFFF);
 
-    // Test 7, register control: reset during use clears the register
-    $display("Test 7: register control, reset during use clears the register");
+    // Test 9, register control: reset during use clears the register
+    $display("Test 9: register control, reset during use clears the register");
     send_bit(1'b0);
     @(negedge clk);
     rst_n = 1'b0;
