@@ -10,8 +10,9 @@
 // drives the two IHP 64x16 SRAM models from the PDK through imem_port, as in the top level
 module bootloader_tb;
 
-  // 50MHz clk
-  localparam int          CLK_PERIOD_NS        = 20;
+  // 60 MHz clk. The period is rounded to 16.666 ns so that each half period is a whole number of
+  // the 1 ps time steps
+  localparam realtime     CLK_PERIOD_NS        = 16.666;
 
   // Two RM_IHPSG13_1P_64x16_c2 macros joined by imem_port: 128 words of 16 bits. Reads have one
   // clock cycle of latency
@@ -117,7 +118,7 @@ module bootloader_tb;
   initial begin
     clk = 1'b0;
     forever begin
-      #(CLK_PERIOD_NS / 2) clk = ~clk;
+      #(CLK_PERIOD_NS / 2.0) clk = ~clk;
     end
   end
 

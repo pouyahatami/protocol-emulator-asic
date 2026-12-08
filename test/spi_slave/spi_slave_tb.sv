@@ -19,7 +19,9 @@
 // with +seed=<n> to change the random seed. A failing run ends with $fatal
 module spi_slave_tb;
 
-  localparam int CLK_PERIOD_NS = 20;
+  // 60 MHz clk. The period is rounded to 16.666 ns so that each half period is a whole number of
+  // the 1 ps time steps
+  localparam realtime CLK_PERIOD_NS = 16.666;
   // Matches the bootloader default: 7 address bits for the 128 words of imem_port
   localparam int ADDR_WIDTH    = 7;
   localparam int DEPTH         = 1 << ADDR_WIDTH;
@@ -122,7 +124,7 @@ module spi_slave_tb;
   endfunction
 
   initial clk = 1'b0;
-  always #(CLK_PERIOD_NS / 2) clk = ~clk;
+  always #(CLK_PERIOD_NS / 2.0) clk = ~clk;
 
   integer      seed;
   int          errors;
