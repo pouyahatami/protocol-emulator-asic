@@ -6,7 +6,8 @@
 `timescale 1ns/1ps
 `default_nettype none
 
-// Self-checking testbench for crc_unit with the low-speed USB CRC5 and CRC16
+// Self-checking testbench for crc_unit with the low-speed USB CRC5 and CRC16, the classic CAN
+// CRC15, and the Ethernet CRC32
 module crc_unit_tb;
 
   // 60 MHz clk. The period is rounded to 16.666 ns so that each half period is a whole number of
@@ -27,10 +28,25 @@ module crc_unit_tb;
   logic        bit_valid;
   logic        bit_in;
   logic        crc_ok;
+  logic [15:0] crc_value;
+  logic        crc32_ok;
+  logic [31:0] crc32_value;
 
   int errors = 0;
 
   crc_unit crc_unit_instance (.*);
+
+  // A second instance at 32 bits with the Ethernet FCS settings. It shares the bit inputs, so the
+  // CRC32 tests use the same send tasks
+  crc_unit #(.MAX_CRC_WIDTH(32)) crc32_instance (
+      .*,
+      .crc_width         (6'd32),
+      .generator_poly    (32'h04C11DB7),
+      .crc_init_value    (32'hFFFFFFFF),
+      .expected_remainder(32'hC704DD7B),
+      .crc_ok            (crc32_ok),
+      .crc_value         (crc32_value)
+  );
 
   initial clk = 1'b0;
   always #(CLK_PERIOD_NS / 2.0) clk = ~clk;
@@ -79,7 +95,44 @@ module crc_unit_tb;
     end
   endtask
 
-  // Inputs change on the falling edge, so each rising edge samples stable values. 
+  // Checks the 32-bit instance through its crc_value and crc_ok ports
+  task automatic check_crc32_and_crc_ok(input string       test_name,
+                                        input logic [31:0] expected_crc,
+                                        input logic        expected_crc_ok);
+    @(posedge clk);
+    if ((crc32_value !== expected_crc) || (crc32_ok !== expected_crc_ok)) begin
+      $display("  FAIL %s: crc=%h crc_ok=%b, expected crc=%h crc_ok=%b",
+               test_name, crc32_value, crc32_ok, expected_crc, expected_crc_ok);
+      errors++;
+    end else begin
+      $display("  pass %s: crc=%h crc_ok=%b", test_name, crc32_value, crc32_ok);
+    end
+  endtask
+
+  task automatic check_crc32_ok(input string test_name, input logic expected_crc_ok);
+    @(posedge clk);
+    if (crc32_ok !== expected_crc_ok) begin
+      $display("  FAIL %s: crc_ok=%b, expected crc_ok=%b", test_name, crc32_ok, expected_crc_ok);
+      errors++;
+    end else begin
+      $display("  pass %s: crc_ok=%b", test_name, crc32_ok);
+    end
+  endtask
+
+  function automatic logic [31:0] bit_reverse_32(input logic [31:0] value);
+    for (int bit_index = 0; bit_index < 32; bit_index++) begin
+      bit_reverse_32[bit_index] = value[31 - bit_index];
+    end
+  endfunction
+
+  // Sends the Ethernet FCS for register value crc: its complement, bit 31 first
+  task automatic send_fcs(input logic [31:0] crc);
+    for (int bit_index = 31; bit_index >= 0; bit_index--) begin
+      send_bit(~crc[bit_index]);
+    end
+  endtask
+
+  // Inputs change on the falling edge, so each rising edge samples stable values.
   task automatic configure(input logic [4:0]  crc_width,
                            input logic [15:0] generator_poly,
                            input logic [15:0] crc_init_value,
@@ -267,6 +320,28 @@ module crc_unit_tb;
     check_crc_register("reset during use clears the register", 16'h0000);
     @(negedge clk);
     rst_n = 1'b1;
+
+    // Test 10, CRC32 Ethernet: the check message, sent LSB first, leaves the register whose
+    // complement, bit-reversed, is the published CRC-32 check value 0xCBF43926
+    $display("Test 10: CRC32 Ethernet, check message gives the published check value");
+    start_crc();
+    send_test_msg(-1);
+    check_crc32_and_crc_ok("register after the check message", ~bit_reverse_32(32'hCBF43926),
+                           1'b0);
+
+    // Test 11, CRC32 Ethernet: the check message followed by its FCS leaves the residue
+    $display("Test 11: CRC32 Ethernet, message and FCS leave the residue 0xC704DD7B");
+    start_crc();
+    send_test_msg(-1);
+    send_fcs(~bit_reverse_32(32'hCBF43926));
+    check_crc32_and_crc_ok("residue after the FCS", 32'hC704DD7B, 1'b1);
+
+    // Test 12, CRC32 Ethernet: the message with bit 20 flipped and the original FCS is rejected
+    $display("Test 12: CRC32 Ethernet, message with one flipped bit is rejected");
+    start_crc();
+    send_test_msg(20);
+    send_fcs(~bit_reverse_32(32'hCBF43926));
+    check_crc32_ok("message with one flipped bit", 1'b0);
 
     if (errors == 0) $display("PASS: crc_unit_tb, all checks passed");
     else $display("FAIL: crc_unit_tb, %0d check(s) failed", errors);

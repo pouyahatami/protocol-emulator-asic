@@ -34,6 +34,7 @@ CRC16, and it has about 7 bit times (about 280 `clk` cycles at 60 MHz) to decide
 | `bit_valid` | in | 1 | Shift `bit_in` into the register at the next rising edge |
 | `bit_in` | in | 1 | Next data bit, in the order it is sent on the wire |
 | `crc_ok` | out | 1 | High when the register equals `expected_remainder` within the configured width |
+| `crc_value` | out | `MAX_CRC_WIDTH` | The register. A transmitter sends its complement as the CRC field |
 
 ## Operation
 
@@ -83,20 +84,21 @@ The configuration inputs must not change between `crc_start` and the `crc_ok` te
 
 ### Transmit
 
-Not covered yet. USB sends the complement of the register, most significant bit first. A later
-version may add a shift-out mode, which would expose the register again. The RP2350 can also precompute the CRC of every packet the chip
-sends, because those packets are known before they are sent.
+Feed the protected bits as for a receive check, then read `crc_value` and send its complement,
+bit `crc_width - 1` first. Do not feed the CRC field into the register. USB and Ethernet both send
+the complement this way. `eth_tx` uses it for the Ethernet FCS.
 
 ## Configurations
 
 Values from the CRC catalogue, confirmed by a Python reference model. The testbench covers all
-three rows:
+four rows. CRC-32 needs an instance with `MAX_CRC_WIDTH` = 32:
 
 | CRC | `crc_width` | `generator_poly` | `crc_init_value` | `expected_remainder` | Catalogue check value for `"123456789"` |
 |---|---|---|---|---|---|
 | CRC-5/USB (tokens) | 5 | `0x05` | `0x1F` | `0x0C` | `0x19` |
 | CRC-16/USB (data packets) | 16 | `0x8005` | `0xFFFF` | `0x800D` | `0xB4C8` |
 | CRC-15/CAN | 15 | `0x4599` | `0x0000` | `0x0000` | `0x059E` |
+| CRC-32 (Ethernet FCS) | 32 | `0x04C11DB7` | `0xFFFFFFFF` | `0xC704DD7B` | `0xCBF43926` |
 
 The catalogue check value for USB is the complemented and bit-reversed register, because USB
 inverts the CRC before it sends it. The USB residues, `01100` and `1000000000001101`, match the
@@ -120,7 +122,10 @@ after the sent CRC field, because the receiver samples it only there. It checks:
 - CRC15 over a classic CAN standard data frame with identifier `0x123` and data bytes
   `0x11 0x22`, and its residue `0x0000` after the sent CRC15 field `0x04B7`. A bit-serial
   reference model that reproduces the catalogue value `0x059E` gives `0x04B7`;
-- for CRC16, CRC5, and CRC15, a single flipped data bit leaves `crc_ok` low.
+- CRC32 over `"123456789"` on a second instance with `MAX_CRC_WIDTH` = 32, read through
+  `crc_value`: the complemented, bit-reversed register equals the catalogue value `0xCBF43926`,
+  and the message followed by its FCS leaves the residue `0xC704DD7B` (IEEE 802.3 3.2.9);
+- for CRC16, CRC5, CRC15, and CRC32, a single flipped data bit leaves `crc_ok` low.
 
 ## Open questions
 
@@ -129,7 +134,6 @@ after the sent CRC field, because the receiver samples it only there. It checks:
 - `crc_ok` needs a condition code in the branch instruction. Reserve one when the ISA is defined.
 - Whether the run-time width and polynomial are worth their area compared with fixed USB CRCs.
   Synthesis has not been run.
-- Whether to add a transmit shift-out mode.
 
 ## References
 

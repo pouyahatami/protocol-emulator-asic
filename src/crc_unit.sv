@@ -26,7 +26,8 @@ module crc_unit #(
     input  logic                     bit_in,
 
     // Result
-    output logic                     crc_ok
+    output logic                     crc_ok,
+    output logic [MAX_CRC_WIDTH-1:0] crc_value
 );
 
   logic [MAX_CRC_WIDTH-1:0] width_mask;
@@ -51,7 +52,8 @@ module crc_unit #(
     end
   end
 
-  assign crc_ok = ((crc_q ^ expected_remainder) & width_mask) == '0;
+  assign crc_ok    = ((crc_q ^ expected_remainder) & width_mask) == '0;
+  assign crc_value = crc_q;
 
 endmodule
 

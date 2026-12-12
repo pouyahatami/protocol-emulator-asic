@@ -20,3 +20,7 @@ test/imem_port/*.wlf
 test/spi_slave/work/
 test/spi_slave/transcript
 test/spi_slave/*.wlf
+# Questa build products of every module testbench
+test/*/work/
+test/*/transcript
+test/*/*.wlf
