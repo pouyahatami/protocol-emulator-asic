@@ -6,14 +6,13 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v sync_2ff.sv spi_slave.sv bootloader.sv imem_port.sv
+PROJECT_SOURCES = project.v sync_2ff.sv spi_slave.sv bootloader.sv imem_port.sv sram_64x16_bb.sv
 
-# IHP SRAM simulation models, copied from the PDK. FUNCTIONAL selects their zero-delay variant
-# without timing checks. The RTL build leaves out src/sram_64x16_bb.sv, the synthesis black box
-SRAM_MODELS     = $(PWD)/ihp_sram/RM_IHPSG13_1P_64x16_c2.v \
-                  $(PWD)/ihp_sram/RM_IHPSG13_1P_core_behavioral.v
-COMPILE_ARGS   += -DFUNCTIONAL
-VERILOG_SOURCES += $(SRAM_MODELS)
+# Behavioural model of the IHP SRAM macro, for RTL and gate-level simulation. FUNCTIONAL selects
+# the model's zero-delay variant. SIM also skips the macro's black box in src/sram_64x16_bb.sv.
+SRAM_MODEL = $(PWD)/ihp_sram/RM_IHPSG13_1P_64x16_c2.v $(PWD)/ihp_sram/RM_IHPSG13_1P_core_behavioral.v
+VERILOG_SOURCES += $(SRAM_MODEL)
+COMPILE_ARGS += -DFUNCTIONAL -DSIM
 
 ifneq ($(GATES),yes)
 
@@ -26,8 +25,6 @@ else
 # Gate level simulation:
 SIM_BUILD				= sim_build/gl
 COMPILE_ARGS    += -DGL_TEST
-COMPILE_ARGS    += -DFUNCTIONAL
-COMPILE_ARGS    += -DSIM
 VERILOG_SOURCES += $(PDK_ROOT)/ihp-sg13cmos5l/libs.ref/sg13cmos5l_io/verilog/sg13cmos5l_io.v
 VERILOG_SOURCES += $(PDK_ROOT)/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/verilog/sg13cmos5l_udp.v
 VERILOG_SOURCES += $(PDK_ROOT)/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/verilog/sg13cmos5l_stdcell.v
