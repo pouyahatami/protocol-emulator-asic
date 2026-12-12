@@ -5,7 +5,9 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, RisingEdge, Timer
 
-CLOCK_PERIOD_NS = 20
+# 60 MHz. The period is rounded to 16.666 ns so that each half period is a whole number of the
+# 1 ps simulation time steps
+CLOCK_PERIOD_NS = 16.666
 
 # The inputs are driven this far away from a clock edge so that the testbench never races the
 # sampling edge, and outputs are read this far after one so that nonblocking updates have settled.
