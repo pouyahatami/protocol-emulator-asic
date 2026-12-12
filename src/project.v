@@ -6,6 +6,7 @@
 `timescale 1ns/1ps
 `default_nettype none
 
+// Top level: the SPI program loader and the four instruction SRAMs; see docs/info.md
 module tt_um_pouyahatami_protocol_emulator (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
@@ -17,90 +18,121 @@ module tt_um_pouyahatami_protocol_emulator (
     input  wire       rst_n
 );
 
-  // Instruction-memory scaffold. There is no protocol engine yet, so the two instruction
-  // memories are exposed through a direct pin-level access port. The port exists for two
-  // reasons: synthesis removes a memory whose outputs reach no pin, and every input pin must
-  // stay physically connected for LibreLane's disconnected-pin checker. Replace this access
-  // port wholesale once the Stage-1 host interface is accepted; nothing here is a committed
-  // pin assignment.
-  //
-  //   ui_in[5:0]   word address
-  //   ui_in[6]     memory select: 0 addresses i_imem0, 1 addresses i_imem1
-  //   ui_in[7]     access type: 1 writes a word, 0 reads a word
-  //   uio_in[7:0]  write access: upper byte of the word; the lower byte is the value this bus
-  //                carried at the preceding rising clock edge
-  //                read access: bit 0 selects the byte presented on uo_out (0 lower, 1 upper)
-  //   uo_out[7:0]  selected byte of the word read at the preceding rising clock edge, or zero
-  //                when that edge did not sample a read access
-  wire [5:0] access_addr   = ui_in[5:0];
-  wire       access_select = ui_in[6];
-  wire       access_write  = ui_in[7];
+  // Loader pins, as assigned by ADR-004
+  logic sclk;
+  logic cs_n;
+  logic mosi;
+  logic miso;
 
-  // An access is sampled only while the design is selected and out of reset, so neither memory
-  // is written or read during reset or while ena is low
-  wire       access_active = ena & rst_n;
-  wire       imem0_men     = access_active & ~access_select;
-  wire       imem1_men     = access_active &  access_select;
+  assign sclk = ui_in[0];
+  assign cs_n = ui_in[1];
+  assign mosi = ui_in[2];
 
-  reg  [7:0] wdata_low;
-  reg        read_valid;
-  reg        read_select;
-  reg        read_upper_byte;
+  // spi_slave to bootloader
+  logic        cs_asserted;
+  logic [15:0] rx_word;
+  logic        word_ready;
+  logic [15:0] tx_word;
+  logic        tx_load;
 
-  wire [15:0] imem_din = {uio_in, wdata_low};
-  wire [15:0] imem0_dout;
-  wire [15:0] imem1_dout;
+  // bootloader to the imem_port access port
+  logic        sram_men;
+  logic        sram_wen;
+  logic        sram_ren;
+  logic [7:0]  sram_addr;
+  logic [15:0] sram_din;
+  logic [15:0] sram_dout;
 
-  // The reset is synchronous and active low. The memory contents are not reset: each word is
-  // undefined until it has been written. All four registers hold their value while ena is low
-  always @(posedge clk) begin
-    if (!rst_n) begin
-      wdata_low       <= 8'b0;
-      read_valid      <= 1'b0;
-      read_select     <= 1'b0;
-      read_upper_byte <= 1'b0;
-    end else if (ena) begin
-      wdata_low       <= uio_in;
-      read_valid      <= ~access_write;
-      read_select     <= access_select;
-      read_upper_byte <= uio_in[0];
-    end
-  end
+  // imem_port to the macros
+  logic        mem0_men;
+  logic        mem1_men;
+  logic        mem2_men;
+  logic        mem3_men;
+  logic        mem_wen;
+  logic        mem_ren;
+  logic [5:0]  mem_addr;
+  logic [15:0] mem_din;
+  logic [15:0] mem0_dout;
+  logic [15:0] mem1_dout;
+  logic [15:0] mem2_dout;
+  logic [15:0] mem3_dout;
 
-  // IHP single-port 64x16 SRAM. The read is synchronous: A_DOUT changes after the rising edge
-  // of A_CLK that samples A_MEN and A_REN high, and holds its value otherwise. A_DLY must be
-  // tied high per the datasheet. This macro variant has no bit-mask or BIST pins to tie off
+  spi_slave i_spi_slave (.*);
+
+  bootloader #(
+      .ADDR_WIDTH(8)
+  ) i_bootloader (.*);
+
+  imem_port i_imem_port (
+      .*,
+      .men (sram_men),
+      .wen (sram_wen),
+      .ren (sram_ren),
+      .addr(sram_addr),
+      .din (sram_din),
+      .dout(sram_dout)
+  );
+
+  // IHP single-port 64x16 SRAM, one per state machine. The read is synchronous: A_DOUT changes
+  // after the rising edge of A_CLK that samples A_MEN and A_REN high, and holds its value
+  // otherwise. A_DLY must be tied high per the datasheet
   RM_IHPSG13_1P_64x16_c2 i_imem0 (
       .A_CLK (clk),
-      .A_MEN (imem0_men),
-      .A_WEN (access_write),
-      .A_REN (~access_write),
-      .A_ADDR(access_addr),
-      .A_DIN (imem_din),
+      .A_MEN (mem0_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
       .A_DLY (1'b1),
-      .A_DOUT(imem0_dout)
+      .A_DOUT(mem0_dout)
   );
 
   RM_IHPSG13_1P_64x16_c2 i_imem1 (
       .A_CLK (clk),
-      .A_MEN (imem1_men),
-      .A_WEN (access_write),
-      .A_REN (~access_write),
-      .A_ADDR(access_addr),
-      .A_DIN (imem_din),
+      .A_MEN (mem1_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
       .A_DLY (1'b1),
-      .A_DOUT(imem1_dout)
+      .A_DOUT(mem1_dout)
   );
 
-  // The memory outputs are registered inside the macros, so the dedicated outputs are a
-  // combinational selection of the word read at the preceding clock edge
-  wire [15:0] read_word = read_select ? imem1_dout : imem0_dout;
-  wire [7:0]  read_byte = read_upper_byte ? read_word[15:8] : read_word[7:0];
+  RM_IHPSG13_1P_64x16_c2 i_imem2 (
+      .A_CLK (clk),
+      .A_MEN (mem2_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem2_dout)
+  );
 
-  assign uo_out  = read_valid ? read_byte : 8'b0;
+  RM_IHPSG13_1P_64x16_c2 i_imem3 (
+      .A_CLK (clk),
+      .A_MEN (mem3_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem3_dout)
+  );
 
-  // The bidirectional bus stays an input until a protocol owns it, so the output enable is held
-  // low and the output data is tied off rather than left floating
+  // Placeholder until the state machines own the other pins. LibreLane aborts the GDS build when
+  // an input pin reaches no logic, so the unused inputs are folded into uo_out[7:1]. Updates
+  // only while ena is high, so ena is connected too
+  logic [6:0] unused_pin_digest_q;
+
+  always_ff @(posedge clk) begin
+    if (!rst_n)   unused_pin_digest_q <= 7'd0;
+    else if (ena) unused_pin_digest_q <= {ui_in[7:3], uio_in[7:6]} ^ {1'b0, uio_in[5:0]};
+  end
+
+  assign uo_out  = {unused_pin_digest_q, miso};
+
+  // No protocol owns the bidirectional pins yet, so they stay inputs
   assign uio_out = 8'b0;
   assign uio_oe  = 8'b0;
 
