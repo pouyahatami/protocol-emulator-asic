@@ -64,11 +64,44 @@ A feature is incomplete until intended timing and failure behavior are tested.
 Name each testbench after the module it tests with a `_tb` suffix, for example `sync_2ff_tb.sv`
 for `sync_2ff`. The top-level `test/tb.v` keeps the name the Tiny Tapeout template gives it.
 
+Give testbench tasks, functions, and their arguments clear names that state what they do or
+hold, for example `expected_crc` or `test_name`. Do not use vague or abbreviated names such as
+`what`, `exp`, or `tmp`.
+
 Do not use banner comments in a testbench, such as a label between two lines of dashes
 (`// ----`). Separate sections with a blank line.
 
+Group a testbench's checks into numbered tests. `test/crc_unit/crc_unit_tb.sv` is the reference:
+
+- Start each test with a one-line comment and a matching `$display` header that number the test
+  and name the protocol or feature it covers, for example `CRC16 USB`, `CRC5 USB`, or
+  `register control` for behavior not tied to a protocol:
+
+  ```systemverilog
+  // Test 2, CRC16 USB: the same data packet with bit 3 flipped is rejected
+  $display("Test 2: CRC16 USB, data packet with one flipped bit is rejected");
+  ```
+
+- Let each test set its own configuration, so it can be read, moved, or removed alone. When a
+  test depends on state that the previous test leaves, say so in its comment.
+- Do every check in a check task that prints an indented `pass` or `FAIL` line with the check
+  name, the actual values, and on failure the expected values. Do not check with inline `if`
+  blocks.
+- End with one summary line that reports `PASS` or `FAIL` and the number of failed checks.
+
 In a testbench, drive the design's inputs on the falling edge of the clock and check its outputs
 on the rising edge. Do not use `#` delays to move stimulus away from a clock edge.
+
+## Open pull requests
+
+Before starting work, review every open pull request that is not yet merged to `main`. Tell the
+author of the current work:
+
+- what each open pull request changes and why, in plain terms;
+- which of its changes might interfere with the current work, such as edits to the same files,
+  renamed or removed modules, ports, or signals, or changed tests and build configuration.
+
+Report these findings and do not change another author's pull request unless asked.
 
 ## Repository boundary
 
