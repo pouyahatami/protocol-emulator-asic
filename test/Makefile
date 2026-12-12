@@ -6,7 +6,14 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v
+PROJECT_SOURCES = project.v sync_2ff.sv spi_slave.sv bootloader.sv imem_port.sv
+
+# IHP SRAM simulation models, copied from the PDK. FUNCTIONAL selects their zero-delay variant
+# without timing checks. The RTL build leaves out src/sram_64x16_bb.sv, the synthesis black box
+SRAM_MODELS     = $(PWD)/ihp_sram/RM_IHPSG13_1P_64x16_c2.v \
+                  $(PWD)/ihp_sram/RM_IHPSG13_1P_core_behavioral.v
+COMPILE_ARGS   += -DFUNCTIONAL
+VERILOG_SOURCES += $(SRAM_MODELS)
 
 ifneq ($(GATES),yes)
 
