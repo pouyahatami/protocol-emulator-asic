@@ -1,23 +1,54 @@
-.PHONY: help test test-cocotb test-crc-unit test-host-regs test-fifo test-protocol-decode \
-  measure-protocols clean
+.PHONY: help test test-top test-units test-crc-unit test-host-regs test-pin-mux test-sm-slot \
+  test-protocol-decode measure-protocols formal clean
 
 CRC_UNIT_BUILD = test/sim_build/crc_unit
 HOST_REGS_BUILD = test/sim_build/host_regs
+PIN_MUX_BUILD = test/sim_build/pin_mux
+SM_SLOT_BUILD = test/sim_build/sm_slot
+
+# Modules under src/ that have a unit testbench at test/<module>_tb.py
+UNITS = pio_sm_ctrl pio_sm_clkdiv pio_sm_pc pio_sm_decode pio_sm_delay pio_sm_scratch \
+        pio_sm_osr pio_sm_isr pio_sm_pins pio_sm_pins_in pio_sm fifo
+
+# Modules under src/ that have a formal harness at test/formal/<module>.sby
+FORMAL = pio_sm_ctrl pio_sm_delay pio_sm_osr fifo pio_sm
+
+PYTHON ?= python3
 
 help:
-	@echo "make test           - run the cocotb RTL test suite and the module testbenches"
-	@echo "make test-cocotb    - run the cocotb RTL test suite"
+	@echo "make test          - run the cocotb test suites and the module testbenches"
+	@echo "make test-top      - run the top-level cocotb test suite"
+	@echo "make test-units    - run every unit test suite"
+	@echo "make test-<unit>   - run one unit test suite, for example make test-pio_sm_ctrl"
 	@echo "make test-crc-unit  - run the crc_unit testbench in Icarus Verilog"
 	@echo "make test-host-regs - run the host_regs testbench in Icarus Verilog"
-	@echo "make test-fifo      - run the cocotb fifo testbench"
+	@echo "make test-pin-mux  - run the pin_mux testbench in Icarus Verilog"
+	@echo "make test-sm-slot  - run the sm_slot testbench in Icarus Verilog"
 	@echo "make test-protocol-decode - run UART and SPI on the full design and decode them with sigrok"
 	@echo "make measure-protocols    - measure bit timing errors and the highest working rates"
-	@echo "make clean          - remove build products"
+	@echo "make formal        - run every SymbiYosys formal job"
+	@echo "make formal-<unit> - run one formal job, for example make formal-pio_sm_ctrl"
+	@echo "make clean         - remove cocotb and SymbiYosys build products"
 
-test: test-cocotb test-crc-unit test-host-regs test-fifo test-protocol-decode
+test: test-top test-units test-crc-unit test-host-regs test-pin-mux test-sm-slot \
+  test-protocol-decode
 
-test-cocotb:
+test-units: $(addprefix test-,$(UNITS))
+
+# cocotb exits successfully even when tests fail, so each suite's results file is checked
+test-top:
 	$(MAKE) -C test -B
+	cd test && $(PYTHON) -m cocotb_tools.check_results results.xml
+
+test-%:
+	$(MAKE) -C test -B -f unit.mk UNIT=$*
+	cd test && $(PYTHON) -m cocotb_tools.check_results results_$*.xml
+
+formal: $(addprefix formal-,$(FORMAL))
+
+# sby exits with a non-zero code when an assertion fails or a cover is not reached
+formal-%:
+	cd test/formal && sby -f $*.sby
 
 # The testbench always exits with status 0, so the last line fails the target unless the
 # testbench printed its PASS summary
@@ -35,10 +66,20 @@ test-host-regs:
 	vvp -n $(HOST_REGS_BUILD)/host_regs_tb.vvp | tee $(HOST_REGS_BUILD)/host_regs_tb.log
 	grep -q '^PASS: host_regs_tb' $(HOST_REGS_BUILD)/host_regs_tb.log
 
-# cocotb returns success when a test fails, so the results file is checked for a failure
-test-fifo:
-	$(MAKE) -C test -B -f unit.mk UNIT=fifo
-	! grep -q '<failure' test/results_fifo.xml
+test-pin-mux:
+	mkdir -p $(PIN_MUX_BUILD)
+	iverilog -g2012 -Wall -o $(PIN_MUX_BUILD)/pin_mux_tb.vvp \
+	  src/sync_2ff.sv src/pin_mux.sv test/pin_mux/pin_mux_tb.sv
+	vvp -n $(PIN_MUX_BUILD)/pin_mux_tb.vvp | tee $(PIN_MUX_BUILD)/pin_mux_tb.log
+	grep -q '^PASS: pin_mux_tb' $(PIN_MUX_BUILD)/pin_mux_tb.log
+
+test-sm-slot:
+	mkdir -p $(SM_SLOT_BUILD)
+	iverilog -g2012 -Wall -DFUNCTIONAL -DSIM -o $(SM_SLOT_BUILD)/sm_slot_tb.vvp \
+	  test/ihp_sram/RM_IHPSG13_1P_64x16_c2.v test/ihp_sram/RM_IHPSG13_1P_core_behavioral.v \
+	  src/pio/pio_pkg.sv $(wildcard src/pio/pio_sm*.sv) src/sm_slot.sv test/sm_slot/sm_slot_tb.sv
+	vvp -n $(SM_SLOT_BUILD)/sm_slot_tb.vvp | tee $(SM_SLOT_BUILD)/sm_slot_tb.log
+	grep -q '^PASS: sm_slot_tb' $(SM_SLOT_BUILD)/sm_slot_tb.log
 
 # Needs sigrok-cli, see docs/protocol_decode.md. The script exits with status 1 on any mismatch
 test-protocol-decode:
@@ -49,5 +90,8 @@ measure-protocols:
 
 clean:
 	$(MAKE) -C test clean
-	rm -rf $(CRC_UNIT_BUILD) $(HOST_REGS_BUILD) test/sim_build/fifo test/results_fifo.xml \
+	rm -rf $(CRC_UNIT_BUILD) $(HOST_REGS_BUILD) $(PIN_MUX_BUILD) $(SM_SLOT_BUILD) \
 	  test/sim_build/protocol test/sim_build/protocol_gl
+	$(foreach unit,$(UNITS),$(MAKE) -C test -f unit.mk UNIT=$(unit) clean;)
+	rm -f test/results_*.xml
+	$(foreach unit,$(FORMAL),rm -rf test/formal/$(unit) test/formal/$(unit)_*/;)

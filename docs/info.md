@@ -1,10 +1,10 @@
 ## How it works
 
-This project will implement a firmware-programmable engine for deterministic pin input/output. The architecture and instruction set are currently under evaluation.
+This project is a programmable engine for deterministic pin input/output. Four state machines each run a small program that a host loads over SPI. The programs, not fixed hardware, implement the protocols.
 
-The checked-in design contains no protocol logic yet. It contains the SPI host interface, the instruction memory, and the configuration registers and FIFOs of four planned state machines. A host microcontroller writes and reads all of them over SPI. The state machines are not connected yet, so no program runs.
+A state machine executes a subset of the RP2040 PIO instructions: `JMP` (always and `X--`), `WAIT PIN`, `IN PINS`, `OUT PINS`, `PUSH`, `PULL`, and `SET X` or `SET Y`, with delays and side-set. Each one has its own instruction memory, clock divider, pin configuration, and a TX and an RX FIFO of 4 bytes. One tick lasts at least 2 clocks. The instruction set is in `docs/spec/control-fsm.md`, and the pin rules are in `docs/spec/pin-interface.md`.
 
-The instruction memory is four IHP `RM_IHPSG13_1P_64x16_c2` macros, `i_imem0` to `i_imem3`, one per planned state machine. Each is a single-port static RAM of 64 words of 16 bits with a synchronous read. The loader sees them as one 256-word memory: address bits 7:6 select the macro and bits 5:0 the word in it. The memory contents are not reset, so a word is undefined until it has been written.
+The instruction memory is four IHP `RM_IHPSG13_1P_64x16_c2` macros, `i_imem0` to `i_imem3`, one per state machine. Each is a single-port static RAM of 64 words of 16 bits with a synchronous read. The loader sees them as one 256-word memory: address bits 7:6 select the macro and bits 5:0 the word in it. The memory contents are not reset, so a word is undefined until it has been written.
 
 ### Pins
 
@@ -14,11 +14,11 @@ The instruction memory is four IHP `RM_IHPSG13_1P_64x16_c2` macros, `i_imem0` to
 | `ui_in[1]` | SPI chip select from the host, active low |
 | `ui_in[2]` | SPI MOSI from the host |
 | `uo_out[0]` | SPI MISO to the host. Low while chip select is high |
-| `ui_in[7:3]`, `uio_in[7:0]` | Not used yet. Placeholder: folded into `uo_out[7:1]`, see below |
-| `uo_out[7:1]` | Placeholder output, see below |
-| `uio[7:0]` | Inputs. `uio_oe` is held low and `uio_out` is tied low |
+| `ui_in[7:3]` | State machine pins 3 to 7, inputs |
+| `uo_out[7:1]` | State machine pins 9 to 15, outputs. High after reset |
+| `uio[7:0]` | State machine pins 16 to 23. Inputs only, because no instruction controls the pin direction yet |
 
-The pin assignment of the host interface follows ADR-004 in the research repository. SPI stays active while state machines are enabled.
+The pin assignment of the host interface follows ADR-004 in the research repository. SPI stays active while state machines are enabled. Any state machine can use any of the other pins. When two of them drive the same output, a 0 wins.
 
 ### SPI protocol
 
@@ -41,20 +41,16 @@ The low 8 address bits increase after each word and wrap from 255 to 0; the uppe
 
 The registers, the FIFO rules and all timing limits are in `docs/spec/host-interface.md`.
 
-### Placeholder outputs
-
-LibreLane aborts the GDS build when an input pin reaches no logic. Until the state machines use them, the unused inputs are folded into `uo_out[7:1]`: on each rising clock edge with `ena` high, `uo_out[7:1]` takes the value `{ui_in[7:3], uio_in[7:6]} XOR {0, uio_in[5:0]}`. While `ena` is low it holds its value. This is scaffolding, not intended behavior.
-
 ### Reset
 
-The reset is synchronous and active low. Reset ends any transfer, drives MISO low, clears `uo_out[7:1]`, disables every state machine, empties the FIFOs and restores the default configuration. It does not change the memory contents.
+The reset is synchronous and active low. Reset ends any transfer, drives MISO low and `uo_out[7:1]` high, disables every state machine, empties the FIFOs and restores the default configuration. It does not change the memory contents.
 
 ## How to test
 
-Run the cocotb tests in `test/` with `make test`. They play the host over SPI: they write all 256 words, check that each word is stored in the macro its address selects, read all 256 words back, run bursts across each boundary between macros and from word 255 to word 0, write and read the configuration registers, fill the TX FIFOs, and check the reset state and the placeholder outputs.
+Run the cocotb tests in `test/` with `make test`. They play the host over SPI: they write all 256 words, check that each word is stored in the macro its address selects, read all 256 words back, run bursts across each boundary between macros and from word 255 to word 0, write and read the configuration registers, fill the TX FIFOs, and check the reset state. They then run UART transmit, UART receive and other programs on all four state machines at once and check the pins.
 
-The modules have their own testbenches in `test/host_regs`, `test/imem_port`, `test/bootloader` and `test/spi_slave`. Run each from its folder with `vsim -do run.do`.
+The modules have their own testbenches in `test/host_regs`, `test/imem_port`, `test/bootloader`, `test/spi_slave`, `test/sm_slot` and `test/pin_mux`. Run each from its folder with `vsim -do run.do`.
 
 ## External hardware
 
-A host microcontroller with an SPI controller, such as the RP2350 on the demo board, connected to `ui_in[2:0]` and `uo_out[0]`.
+A host microcontroller with an SPI controller, such as the RP2350 on the demo board, connected to `ui_in[2:0]` and `uo_out[0]`. The UART example uses `uo_out[4]` to transmit and `ui_in[3]` to receive, which are the pins of the first Tiny Tapeout UART-to-USB pair.

@@ -1,4 +1,8 @@
 {
   "verilog.linting.linter": "verilator",
+  "verilog.linting.verilator.includePath": [
+    "src",
+    "src/pio"
+  ],
   "verilog.formatting.verilogHDL.formatter": "verible-verilog-format"
 }
