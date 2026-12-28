@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v sync_2ff.sv spi_slave.sv bootloader.sv imem_port.sv sram_64x16_bb.sv
+PROJECT_SOURCES = project.v sync_2ff.sv spi_slave.sv bootloader.sv imem_port.sv fifo.sv host_regs.sv sram_64x16_bb.sv
 
 # Behavioural model of the IHP SRAM macro, for RTL and gate-level simulation. FUNCTIONAL selects
 # the model's zero-delay variant. SIM also skips the macro's black box in src/sram_64x16_bb.sv.

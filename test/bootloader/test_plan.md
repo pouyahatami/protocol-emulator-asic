@@ -13,7 +13,7 @@ The testbench must show that two interfaces are sound:
 
 ### Structure
 
-The testbench wires the bootloader to `imem_port` and four simulation models of the real SRAM, as in the top level, and plays the part of the SPI slave itself:
+The testbench wires the bootloader to `host_regs`, and to `imem_port` with four simulation models of the real SRAM, as in the top level. It plays the part of the SPI slave itself. The memory side is:
 
 ```
  testbench (acts as SPI slave)
@@ -30,6 +30,7 @@ The testbench wires the bootloader to `imem_port` and four simulation models of 
 
 - `bootloader_instance` is the design under test.
 - `imem_port_instance` joins the four macros into one 256-word memory. Its own unit testbench is `test/imem_port/imem_port_tb.sv`.
+- `host_regs_instance` holds the registers and FIFOs. Its own unit testbench is `test/host_regs/host_regs_tb.sv`. The testbench pushes received bytes into the RX FIFOs in place of a state machine.
 - `imem0_instance` to `imem3_instance` are IHP's behavioural model of the SRAM macro, copied from the PDK into `test/ihp_sram/`. They are compiled with `FUNCTIONAL` defined, which selects the zero-delay variant without timing checks. `A_DLY` is tied high, as the datasheet requires.
 - The SRAM models are the memory itself. The testbench never drives the memory port; it only observes it.
 
@@ -58,7 +59,7 @@ A monitor runs at every rising edge after reset and checks these rules:
 
 | Rule | Interface |
 |---|---|
-| `sram_men`, `sram_wen`, `sram_ren` and `tx_load` are never X | SRAM, SPI |
+| `sram_men`, `sram_wen`, `sram_ren`, `reg_wen`, `reg_load`, `reg_sent` and `tx_load` are never X | SRAM, registers, SPI |
 | `sram_wen` or `sram_ren` is never high while `sram_men` is low | SRAM |
 | `sram_wen` and `sram_ren` are never high in the same access | SRAM |
 
@@ -88,6 +89,12 @@ Each failed check increments `errors` and reports `$error`. At the end, the test
 | T4 | `test_unknown_opcode_is_ignored` | Send `0x1234`, then words that look like a write command | No SRAM write and no `tx_load`; the next transfer is decoded normally | SPI |
 | T5 | `test_chip_select_ends_transfer` | (a) Deassert chip select after the address, then start a new write. (b) Send a word while chip select is deasserted | (a) The new transfer starts from a new opcode. (b) That word is never written | SPI |
 | T6 | `test_burst_crosses_macro_boundary` | At each boundary between macros (words 64, 128 and 192): write 4 words starting 2 words below it, read them back, then read the 2 words below it again | The read returns the data across each boundary, where the burst moves to the next macro; the 2 words below a boundary are not overwritten by the 2 words above it | SRAM |
+| T7 | `test_register_bursts` | Write and read the five configuration registers of SM 1 in one burst | The values read back with unused bits 0; SM 0 is unchanged; no SRAM access | Registers |
+| T8 | `test_bursts_stay_in_their_page` | Write from `0x01FF`, then from `0x00FF` | Each burst wraps inside its own page and does not reach the other | Both |
+| T9 | `test_reserved_addresses` | Write and read at `0x0200`, `0x0300`, `0x0500`, `0x8100` and `0xFF00` | No SRAM access, no register write and no `tx_load` | Both |
+| T10 | `test_fifo_bursts` | Fill and overflow a TX FIFO; read an RX FIFO in two bursts | The address stays on the FIFO; the word loaded after the last one removes no byte, and a byte that arrives during an empty word stays | Registers |
+| T11 | `test_chip_select_during_rx_word` | Deassert chip select during the first and the second RX word, and in the load cycle | Only bytes whose word was sent leave the FIFO; no load after chip select | Registers, SPI |
+| T12 | `test_register_burst_interrupted` | Send a word after chip select; reset during a register write and a register read | The late word is not written; after reset the next word is a command | Registers, SPI |
 
 To confirm the tests detect faults, two faults were added to copies of the bootloader: `READ_ADDRESS` using `addr_q` instead of `rx_word`, and `WRITE_DATA` incrementing the address by 2. The testbench reported errors for both.
 
@@ -103,7 +110,6 @@ To confirm the tests detect faults, two faults were added to copies of the bootl
 | P6 | Back-to-back transfers with one idle cycle, without reset | No state from one transfer leaks into the next | SPI |
 | P7 | Read of a word written in the same cycle | Not reachable with this protocol; record as not applicable once confirmed | SRAM |
 | P8 | Random command sequences against a reference memory | Broad coverage once the directed tests pass | Both |
-| P9 | Address word with upper bits set, such as `0x0105` | Only the low 8 bits are used, so this addresses word 5 | SRAM |
 | P10 | FSM state and transition coverage | Show that every state and transition is reached by the tests | Both |
 
 ## Formal properties
@@ -128,7 +134,7 @@ Candidate properties, to be written as assertions on `bootloader` once a formal 
 - **The SRAM has no initial value, unlike an FPGA. How is it cleared?** The contents are undefined until written. Either the host writes the whole image before the program runs, or a clear command walks all 256 addresses and writes zeros, which takes 256 cycles. The program must never run from an unwritten word.
 - **Should every test start with a reset?** Yes for directed tests, so that one failure does not cascade into the rest. P6 covers back-to-back transfers without reset.
 - **Should chip select changing in the middle of a transfer be tested?** Deassertion mid-burst is covered by T5, P3 and P4. Chip select changing in the middle of a word is handled by the SPI slave's bit counter, and belongs in the slave's testbench.
-- **Should an invalid address be tested?** Every 8-bit address is valid, and the upper 8 bits of the address word are ignored. P9 checks that they are ignored.
+- **Should an invalid address be tested?** Yes. The upper byte of the address word selects the memory, the registers or a reserved page, and T9 checks the reserved pages. Every address inside the memory page is valid.
 - **The design has four instruction memories, one per state machine. How does the bootloader reach them?** Through `imem_port`, which joins them into one 256-word memory: the address is 8 bits wide and bits 7:6 select the macro. `men` goes to one macro only, and `dout` is selected by a copy of bits 7:6 that is registered on each read, so it matches the one-cycle read latency and holds through writes and idle cycles. Bursts cross from each macro into the next (T6). There is one macro per state machine because a single-port macro does one read per clock; see `docs/imem_port.md`.
 
 ## Assumptions and open items
