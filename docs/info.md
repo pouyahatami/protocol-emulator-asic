@@ -47,7 +47,7 @@ LibreLane aborts the GDS build when an input pin reaches no logic. Until the sta
 
 ### Reset
 
-The reset is synchronous and active low. Reset ends any transfer, drives MISO low, clears `uo_out[7:1]`, disables every state machine, empties the FIFOs and restores the default configuration. It does not change the memory contents.
+The reset is active low. `rst_n` passes through a two-flip-flop synchronizer, so the chip enters and leaves reset 2 to 3 clocks after the pin changes. Hold `rst_n` low for at least 2 clocks. Reset ends any transfer, drives MISO low, clears `uo_out[7:1]`, disables every state machine, empties the FIFOs and restores the default configuration. It does not change the memory contents.
 
 ## How to test
 

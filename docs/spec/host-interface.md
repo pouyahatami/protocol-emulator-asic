@@ -104,8 +104,12 @@ Each SM has a TX and an RX FIFO of 4 bytes. One SPI word carries one byte.
 
 ## Reset
 
-`rst_n` is synchronous and active low. It ends any transfer, disables every SM, empties the FIFOs
-and restores the reset values. It does not change the instruction memory.
+`rst_n` is active low. It ends any transfer, disables every SM, empties the FIFOs and restores the
+reset values. It does not change the instruction memory.
+
+`rst_n` passes through a two-flip-flop synchronizer, because it can change at any point in the `clk`
+period. The chip enters and leaves reset 2 to 3 `clk` after the pin changes, and every register
+changes on the same `clk` edge. Hold `rst_n` low for at least 2 `clk` while `clk` runs.
 
 ## Example: UART transmit on SM 0
 
