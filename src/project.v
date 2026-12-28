@@ -29,7 +29,7 @@ module tt_um_pouyahatami_protocol_emulator (
   assign mosi = ui_in[2];
 
   // spi_slave to bootloader
-  logic        cs_asserted;
+  logic        cs_n_sync;
   logic [15:0] rx_word;
   logic        word_ready;
   logic [15:0] tx_word;

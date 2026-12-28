@@ -19,7 +19,7 @@ module spi_slave_formal (
 );
 
   logic        miso;
-  logic        cs_asserted;
+  logic        cs_n_sync;
   logic [15:0] rx_word;
   logic        word_ready;
 
@@ -30,7 +30,7 @@ module spi_slave_formal (
       .cs_n       (cs_n),
       .mosi       (mosi),
       .miso       (miso),
-      .cs_asserted(cs_asserted),
+      .cs_n_sync  (cs_n_sync),
       .rx_word    (rx_word),
       .word_ready (word_ready),
       .tx_word    (tx_word),
@@ -63,14 +63,14 @@ module spi_slave_formal (
     end
   end
 
-  assign f_sclk_rise = cs_asserted && f_sclk_s2_q && !f_sclk_prev_q;
+  assign f_sclk_rise = !cs_n_sync && f_sclk_s2_q && !f_sclk_prev_q;
 
   // f_edges_q counts sclk rising edges since chip select was last deasserted or since the last
   // completed word. It reads 16 on the cycle after the 16th edge
   logic [4:0] f_edges_q;
 
   always @(posedge clk) begin
-    if (!rst_n || !cs_asserted) begin
+    if (!rst_n || cs_n_sync) begin
       f_edges_q <= 5'd0;
     end else if (word_ready) begin
       f_edges_q <= f_sclk_rise ? 5'd1 : 5'd0;
@@ -85,7 +85,7 @@ module spi_slave_formal (
   always @(posedge clk) begin
     if (!rst_n) begin
       f_partial_q <= 1'b0;
-    end else if (!cs_asserted && f_edges_q != 5'd0 && f_edges_q != 5'd16) begin
+    end else if (cs_n_sync && f_edges_q != 5'd0 && f_edges_q != 5'd16) begin
       f_partial_q <= 1'b1;
     end
   end
@@ -100,7 +100,7 @@ module spi_slave_formal (
 
   // P2: miso is 0 on every cycle after a cycle with chip select deasserted
   always @(posedge clk) begin
-    if (f_past_valid && !$past(cs_asserted)) begin
+    if (f_past_valid && $past(cs_n_sync)) begin
       assert (!miso);
     end
   end
@@ -120,7 +120,7 @@ module spi_slave_formal (
   always @(posedge clk) begin
     if (f_past_valid && $past(rst_n)) begin
       // C2: chip select is deasserted while miso is 1
-      cover ($past(miso) && !$past(cs_asserted));
+      cover ($past(miso) && $past(cs_n_sync));
     end
   end
 

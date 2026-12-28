@@ -21,7 +21,7 @@ module spi_slave (
     output logic        miso,
 
     // Bootloader interface
-    output logic        cs_asserted,
+    output logic        cs_n_sync,
     output logic [15:0] rx_word,
     output logic        word_ready,
     input  logic [15:0] tx_word,
@@ -47,13 +47,15 @@ module spi_slave (
       .sync_o (mosi_sync)
   );
 
-  // Chip select is inverted before the synchronizer, so the synchronizer's reset value of 0
-  // reads as "not selected" instead of selecting the slave for two cycles after reset
-  sync_2ff i_sync_cs (
+  // Chip select is active low, so its synchronizer resets to 1. A reset value of 0 would select
+  // the slave for two cycles after reset
+  sync_2ff #(
+      .RESET_VALUE(1'b1)
+  ) i_sync_cs (
       .clk    (clk),
       .rst_n  (rst_n),
-      .async_i(~cs_n),
-      .sync_o (cs_asserted)
+      .async_i(cs_n),
+      .sync_o (cs_n_sync)
   );
 
   // sclk_prev_q is sclk_sync one cycle ago. A rising edge is 0 then 1, a falling edge 1 then 0
@@ -69,8 +71,8 @@ module spi_slave (
     end
   end
 
-  assign sclk_rise = cs_asserted &  sclk_sync & ~sclk_prev_q;
-  assign sclk_fall = cs_asserted & ~sclk_sync &  sclk_prev_q;
+  assign sclk_rise = ~cs_n_sync &  sclk_sync & ~sclk_prev_q;
+  assign sclk_fall = ~cs_n_sync & ~sclk_sync &  sclk_prev_q;
 
   // bit_cnt_q counts sclk rising edges in the current word and wraps from 15 to 0 when a word
   // completes. It is held at 0 outside a transfer, so a partial word is discarded when chip
@@ -80,7 +82,7 @@ module spi_slave (
   always_ff @(posedge clk) begin
     if (!rst_n) begin
       bit_cnt_q <= '0;
-    end else if (!cs_asserted) begin
+    end else if (cs_n_sync) begin
       bit_cnt_q <= '0;
     end else if (sclk_rise) begin
       bit_cnt_q <= bit_cnt_q + 4'd1;
@@ -124,7 +126,7 @@ module spi_slave (
   always_ff @(posedge clk) begin
     if (!rst_n) begin
       tx_shift_q <= '0;
-    end else if (!cs_asserted) begin
+    end else if (cs_n_sync) begin
       tx_shift_q <= '0;
     end else if (tx_load) begin
       tx_shift_q <= tx_word;
