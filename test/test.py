@@ -135,11 +135,11 @@ def macro_word(dut, address):
 
 @cocotb.test()
 async def test_reset_state(dut):
-    """After reset, MISO idles low, the placeholder outputs are zero and uio stays an input."""
+    """After reset, MISO is low, the state machine outputs idle high and uio stays an input."""
     start_clock(dut)
     await reset(dut)
     await RisingEdge(dut.clk)
-    assert int(dut.uo_out.value) == 0, "uo_out must be zero after reset"
+    assert int(dut.uo_out.value) == 0xFE, "only MISO may be low after reset"
     assert int(dut.uio_oe.value) == 0, "the bidirectional pins must stay inputs"
     assert int(dut.uio_out.value) == 0, "the bidirectional output data must stay low"
 
@@ -273,32 +273,3 @@ async def test_registers_at_the_spi_timing_limits(dut):
     check_words("SM 3", await host.read(sm_register(3, 0), 5), values)
     await host.write(62, [0x8001, 0x7FFE, 0xFFFF, 0x0001])
     check_words("program memory", await host.read(62, 4), [0x8001, 0x7FFE, 0xFFFF, 0x0001])
-
-
-@cocotb.test()
-async def test_unused_inputs_reach_outputs(dut):
-    """The placeholder folds ui_in[7:3] and uio_in into uo_out[7:1] one clock later and holds
-    it while ena is low."""
-    start_clock(dut)
-    await reset(dut)
-
-    patterns = [(0x00, 0x00), (0xF8, 0x00), (0x00, 0xFF), (0xA8, 0x5A), (0xF8, 0xFF)]
-    for ui_value, uio_value in patterns:
-        await FallingEdge(dut.clk)
-        dut.ui_in.value = ui_value | (1 << CS_N_BIT)
-        dut.uio_in.value = uio_value
-        await RisingEdge(dut.clk)
-        await FallingEdge(dut.clk)
-        expected = (((ui_value >> 3) << 2) | (uio_value >> 6)) ^ (uio_value & 0x3F)
-        assert int(dut.uo_out.value) >> 1 == expected, (
-            f"ui_in={ui_value:#04x} uio_in={uio_value:#04x}: "
-            f"uo_out[7:1]={int(dut.uo_out.value) >> 1:#04x}, expected {expected:#04x}"
-        )
-
-    held = int(dut.uo_out.value)
-    dut.ena.value = 0
-    dut.ui_in.value = 1 << CS_N_BIT
-    dut.uio_in.value = 0
-    await ClockCycles(dut.clk, 3)
-    await FallingEdge(dut.clk)
-    assert int(dut.uo_out.value) == held, "uo_out[7:1] must hold while ena is low"
