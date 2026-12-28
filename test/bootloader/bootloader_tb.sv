@@ -7,18 +7,19 @@
 `default_nettype none
 
 // Self-checking testbench for bootloader. The testbench plays the SPI slave, and the bootloader
-// drives the two IHP 64x16 SRAM models from the PDK through imem_port, as in the top level
+// drives the four IHP 64x16 SRAM models from the PDK through imem_port, as in the top level
 module bootloader_tb;
 
   // 50MHz clk
   localparam int          CLK_PERIOD_NS        = 20;
 
-  // Two RM_IHPSG13_1P_64x16_c2 macros joined by imem_port: 128 words of 16 bits. Reads have one
+  // Four RM_IHPSG13_1P_64x16_c2 macros joined by imem_port: 256 words of 16 bits. Reads have one
   // clock cycle of latency
-  localparam int          ADDR_WIDTH           = 7;
+  localparam int          ADDR_WIDTH           = 8;
 
   localparam int          DEPTH                = 1 << ADDR_WIDTH;
-  localparam int          BANK_DEPTH           = DEPTH / 2;
+  localparam int          BANK_DEPTH           = 64;
+  localparam int          BANKS                = DEPTH / BANK_DEPTH;
 
   localparam logic [15:0] OPCODE_WRITE         = 16'h0002;
   localparam logic [15:0] OPCODE_READ          = 16'h0003;
@@ -46,12 +47,16 @@ module bootloader_tb;
   // Macro side of imem_port
   logic                  mem0_men;
   logic                  mem1_men;
+  logic                  mem2_men;
+  logic                  mem3_men;
   logic                  mem_wen;
   logic                  mem_ren;
   logic [5:0]            mem_addr;
   logic [15:0]           mem_din;
   logic [15:0]           mem0_dout;
   logic [15:0]           mem1_dout;
+  logic [15:0]           mem2_dout;
+  logic [15:0]           mem3_dout;
 
   bootloader #(
       .ADDR_WIDTH(ADDR_WIDTH)
@@ -82,12 +87,16 @@ module bootloader_tb;
       .dout     (sram_dout),
       .mem0_men (mem0_men),
       .mem1_men (mem1_men),
+      .mem2_men (mem2_men),
+      .mem3_men (mem3_men),
       .mem_wen  (mem_wen),
       .mem_ren  (mem_ren),
       .mem_addr (mem_addr),
       .mem_din  (mem_din),
       .mem0_dout(mem0_dout),
-      .mem1_dout(mem1_dout)
+      .mem1_dout(mem1_dout),
+      .mem2_dout(mem2_dout),
+      .mem3_dout(mem3_dout)
   );
 
   // A_DLY must be tied high per the datasheet; the PDK model stops the simulation otherwise
@@ -111,6 +120,28 @@ module bootloader_tb;
       .A_DIN (mem_din),
       .A_DLY (1'b1),
       .A_DOUT(mem1_dout)
+  );
+
+  RM_IHPSG13_1P_64x16_c2 imem2_instance (
+      .A_CLK (clk),
+      .A_MEN (mem2_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem2_dout)
+  );
+
+  RM_IHPSG13_1P_64x16_c2 imem3_instance (
+      .A_CLK (clk),
+      .A_MEN (mem3_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem3_dout)
   );
 
   // CLK generation
@@ -261,15 +292,21 @@ module bootloader_tb;
     read_burst(0, 2);
   endtask
 
-  // Checks that a burst runs from the last word of the first macro into the second. The read
-  // burst prefetches across the boundary, so the output select must switch macros mid-burst
+  // Checks that a burst runs from the last word of each macro into the next, at words 63/64,
+  // 127/128 and 191/192. The read burst prefetches across the boundary, so the output select must
+  // switch macros mid-burst
   task automatic test_burst_crosses_macro_boundary();
+    int boundary;
     $display("[%0t] test_burst_crosses_macro_boundary", $time);
     reset();
-    write_burst(BANK_DEPTH - 2, {16'h0A3E, 16'h0A3F, 16'h1A40, 16'h1A41});
-    read_burst(BANK_DEPTH - 2, 4);
-    // The first macro's words must not have been overwritten by the second macro's
-    read_burst(BANK_DEPTH - 2, 2);
+    for (int b = 1; b < BANKS; b++) begin
+      boundary = b * BANK_DEPTH;
+      write_burst(boundary - 2, {16'(boundary - 2), 16'(boundary - 1), 16'(boundary),
+                                 16'(boundary + 1)});
+      read_burst(boundary - 2, 4);
+      // The lower macro's words must not have been overwritten by the upper macro's
+      read_burst(boundary - 2, 2);
+    end
   endtask
 
   // Checks that an unknown opcode sends the bootloader to IGNORE

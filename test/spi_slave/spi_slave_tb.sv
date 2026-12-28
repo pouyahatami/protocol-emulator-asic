@@ -7,7 +7,7 @@
 `default_nettype none
 
 // Self-checking testbench for spi_slave. The testbench plays the RP2040 as an SPI mode 0 master.
-// spi_slave drives the real bootloader, and the bootloader drives the two IHP 64x16 SRAM models
+// spi_slave drives the real bootloader, and the bootloader drives the four IHP 64x16 SRAM models
 // from the PDK through imem_port, as in the top level. A few unit tests drive tx_word and tx_load
 // directly instead of the bootloader
 //
@@ -20,8 +20,8 @@
 module spi_slave_tb;
 
   localparam int CLK_PERIOD_NS = 20;
-  // Matches the bootloader default: 7 address bits for the 128 words of imem_port
-  localparam int ADDR_WIDTH    = 7;
+  // Matches the bootloader default: 8 address bits for the 256 words of imem_port
+  localparam int ADDR_WIDTH    = 8;
   localparam int DEPTH         = 1 << ADDR_WIDTH;
   // Longest burst: opcode, address and DEPTH + 8 data words, so a write wraps the address
   localparam int FRAME_MAX     = DEPTH + 10;
@@ -73,12 +73,16 @@ module spi_slave_tb;
   // Macro side of imem_port
   logic        mem0_men;
   logic        mem1_men;
+  logic        mem2_men;
+  logic        mem3_men;
   logic        mem_wen;
   logic        mem_ren;
   logic [5:0]  mem_addr;
   logic [15:0] mem_din;
   logic [15:0] mem0_dout;
   logic [15:0] mem1_dout;
+  logic [15:0] mem2_dout;
+  logic [15:0] mem3_dout;
 
   // The bootloader's sram_* signals drive the access port, and the mem* signals match by name
   imem_port imem_port_instance (
@@ -114,11 +118,37 @@ module spi_slave_tb;
       .A_DOUT(mem1_dout)
   );
 
-  // Reads a word straight from the PDK models' storage. Address bit 6 selects imem1, as in
+  RM_IHPSG13_1P_64x16_c2 imem2_instance (
+      .A_CLK (clk),
+      .A_MEN (mem2_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem2_dout)
+  );
+
+  RM_IHPSG13_1P_64x16_c2 imem3_instance (
+      .A_CLK (clk),
+      .A_MEN (mem3_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem3_dout)
+  );
+
+  // Reads a word straight from the PDK models' storage. Address bits 7:6 select the macro, as in
   // imem_port
   function automatic logic [15:0] sram_word(input int a);
-    return a[6] ? imem1_instance.i_SRAM_1P_behavioral.memory[a[5:0]]
-                : imem0_instance.i_SRAM_1P_behavioral.memory[a[5:0]];
+    case (a[7:6])
+      2'd0:    return imem0_instance.i_SRAM_1P_behavioral.memory[a[5:0]];
+      2'd1:    return imem1_instance.i_SRAM_1P_behavioral.memory[a[5:0]];
+      2'd2:    return imem2_instance.i_SRAM_1P_behavioral.memory[a[5:0]];
+      default: return imem3_instance.i_SRAM_1P_behavioral.memory[a[5:0]];
+    endcase
   endfunction
 
   initial clk = 1'b0;
