@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+depth 20
+
+[engines]
+smtbmc boolector
+
+[script]
+# yosys-slang reads the concurrent SVA that read_verilog rejects
+plugin -i slang
+read_slang fifo.sv fifo_formal.sv --top fifo_formal
+prep -top fifo_formal
+
+[files]
+../../src/fifo.sv
+fifo_formal.sv

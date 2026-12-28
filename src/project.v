@@ -6,7 +6,7 @@
 `timescale 1ns/1ps
 `default_nettype none
 
-// Top level: the SPI program loader and the four instruction SRAMs; see docs/info.md
+// Top level: the SPI host interface and the four instruction SRAMs; see docs/info.md
 module tt_um_pouyahatami_protocol_emulator (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
@@ -43,6 +43,15 @@ module tt_um_pouyahatami_protocol_emulator (
   logic [15:0] sram_din;
   logic [15:0] sram_dout;
 
+  // bootloader to host_regs
+  logic [7:0]  reg_addr;
+  logic        reg_wen;
+  logic [15:0] reg_wdata;
+  logic        reg_load;
+  logic        reg_sent;
+  logic [15:0] reg_rdata;
+  logic        reg_addr_hold;
+
   // imem_port to the macros
   logic        mem0_men;
   logic        mem1_men;
@@ -62,6 +71,33 @@ module tt_um_pouyahatami_protocol_emulator (
   bootloader #(
       .ADDR_WIDTH(8)
   ) i_bootloader (.*);
+
+  // The state machines do not exist yet, so their side of the registers and FIFOs is idle
+  host_regs i_host_regs (
+      .*,
+      .sm_enable         (),
+      .sm_rst_n          (),
+      .sm_clkdiv         (),
+      .sm_wrap_bottom    (),
+      .sm_wrap_top       (),
+      .sm_sideset_base   (),
+      .sm_sideset_count  (),
+      .sm_sideset_opt    (),
+      .sm_out_base       (),
+      .sm_out_count      (),
+      .sm_out_shift_right(),
+      .sm_in_base        (),
+      .sm_in_shift_right (),
+      .sm_pc             (20'b0),
+      .sm_stalled        (4'b0),
+      .sm_unsupported    (4'b0),
+      .txf_data          (),
+      .txf_empty         (),
+      .txf_pop           (4'b0),
+      .rxf_data          (32'b0),
+      .rxf_push          (4'b0),
+      .rxf_full          ()
+  );
 
   imem_port i_imem_port (
       .*,
