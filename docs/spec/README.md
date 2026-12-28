@@ -10,11 +10,11 @@ Accepted documents:
 Proposed documents:
 
 - [`fifo.md`](fifo.md) — the synchronous FIFO used by the state machines.
+- [`pin-interface.md`](pin-interface.md) — pin numbers, shared pins, instruction fetch, and memory ownership.
 
 Planned documents:
 
 - `architecture.md` — block boundaries, state, clocks, and reset behavior.
 - `isa.md` — instruction encodings, semantics, and exact cycle timing.
-- `pin-interface.md` — mapping, ownership, output-enable, and electrical behavior.
 
 Research proposals are not specifications. A document belongs here only after the corresponding decision is accepted and the behavior can be tested.
