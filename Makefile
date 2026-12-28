@@ -1,4 +1,5 @@
-.PHONY: help test test-cocotb test-crc-unit test-host-regs test-fifo clean
+.PHONY: help test test-cocotb test-crc-unit test-host-regs test-fifo test-protocol-decode \
+  measure-protocols clean
 
 CRC_UNIT_BUILD = test/sim_build/crc_unit
 HOST_REGS_BUILD = test/sim_build/host_regs
@@ -9,9 +10,11 @@ help:
 	@echo "make test-crc-unit  - run the crc_unit testbench in Icarus Verilog"
 	@echo "make test-host-regs - run the host_regs testbench in Icarus Verilog"
 	@echo "make test-fifo      - run the cocotb fifo testbench"
+	@echo "make test-protocol-decode - run UART and SPI on the full design and decode them with sigrok"
+	@echo "make measure-protocols    - measure bit timing errors and the highest working rates"
 	@echo "make clean          - remove build products"
 
-test: test-cocotb test-crc-unit test-host-regs test-fifo
+test: test-cocotb test-crc-unit test-host-regs test-fifo test-protocol-decode
 
 test-cocotb:
 	$(MAKE) -C test -B
@@ -37,6 +40,14 @@ test-fifo:
 	$(MAKE) -C test -B -f unit.mk UNIT=fifo
 	! grep -q '<failure' test/results_fifo.xml
 
+# Needs sigrok-cli, see docs/protocol_decode.md. The script exits with status 1 on any mismatch
+test-protocol-decode:
+	python3 test/protocol_decode/run_protocol_checks.py check
+
+measure-protocols:
+	python3 test/protocol_decode/run_protocol_checks.py measure
+
 clean:
 	$(MAKE) -C test clean
-	rm -rf $(CRC_UNIT_BUILD) $(HOST_REGS_BUILD) test/sim_build/fifo test/results_fifo.xml
+	rm -rf $(CRC_UNIT_BUILD) $(HOST_REGS_BUILD) test/sim_build/fifo test/results_fifo.xml \
+	  test/sim_build/protocol test/sim_build/protocol_gl
