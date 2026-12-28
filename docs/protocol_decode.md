@@ -81,36 +81,25 @@ Each run repeats the comparison on faults and fails if one is missed:
 
 ## Results
 
-> **These results are for uncommitted designs.** The connected state machines were not committed on
-> 2026-12-28, so the tests ran on two copies of the working files, both based on commit `fd4024a`.
-> Run everything again on the committed design and replace this section.
-
-| Snapshot | Design | SHA-256 of `src/project.v` starts with |
-|---|---|---|
-| 1 | The full chip with only state machine 0 connected | `0f96daa60988` |
-| 2 | The full chip with all four state machines connected | `bb8de0d1dd04` |
-
-Everything ran at `clk` = 60 MHz with sigrok-cli 0.7.2, libsigrok 0.5.2 and libsigrokdecode 0.5.3.
-RTL ran in Icarus Verilog 12 and gate level in version 13.
+Every result is from commit `63d90e2`, which connects all four state machines, at `clk` = 60 MHz
+with sigrok-cli 0.7.2, libsigrok 0.5.2 and libsigrokdecode 0.5.3. RTL ran in Icarus Verilog 12 and
+gate level in version 13.
 
 ### Checks
 
-Each run is 27 tests: 7 of the programs, 11 waveform faults and 9 program faults.
+Each run is 27 tests: 7 of the programs, 11 waveform faults and 9 program faults. The 7 program
+tests cover all four state machines.
 
-| Snapshot | Design level | State machine | Result |
-|---|---|---|---|
-| 2 | RTL | The one that each case names, which covers all four | PASS, 27 tests |
-| 2 | RTL | 1, 2 and 3, each running every case | PASS, 27 tests each |
-| 2 | Gate level | The one that each case names | PASS, 27 tests |
-| 1 | RTL | 0, running every case | PASS, 27 tests |
-| 1 | Gate level | 0, running every case | PASS, 27 tests |
-| 1 | RTL | The one that each case names | FAIL, as expected: 16 checks fail because 1 to 3 do not exist |
+| Commit | Design level | Result |
+|---|---|---|
+| `63d90e2` | RTL | PASS, 27 tests |
+| `63d90e2` | Gate level, before placement | PASS, 27 tests |
 
-One state machine runs at a time. No test runs two protocols at once.
+One state machine runs at a time. No test here runs two protocols at once.
 
 ### Capability
 
-Measured on RTL with state machine 0. Snapshots 1 and 2 gave identical values.
+Measured on the RTL of commit `63d90e2` with state machine 0.
 
 | Protocol | Instructions | Highest working rate | Timing error | Decoder |
 |---|---|---|---|---|
