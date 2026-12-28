@@ -1,0 +1,16 @@
+Commit:  fd4024af6228017d2519889a27678a495ed548ba (branch add-host-registers, PR #10)
+Date:    2026-12-28
+Command: make test-cocotb
+Tool:    Icarus Verilog 12.0, cocotb 2.0.1
+Note:    result table only
+
+TEST                                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+test.test_reset_state                          PASS          60.00           0.03       2280.32
+test.test_every_word_of_every_macro            PASS     3303110.00          84.23      39215.98
+test.test_bursts_cross_every_macro_boundary    PASS      309810.00           2.51     123239.71
+test.test_registers_after_reset                PASS      419250.00           3.76     111506.76
+test.test_configuration_registers              PASS     3859250.00          32.58     118444.44
+test.test_tx_fifo_over_spi                     PASS      727090.00           4.82     150775.28
+test.test_registers_at_the_spi_timing_limits   PASS      134130.00           0.80     167438.61
+test.test_unused_inputs_reach_outputs          PASS         310.00           0.00      69275.63
+TESTS=8 PASS=8 FAIL=0 SKIP=0                            8753010.01         128.80      67955.94

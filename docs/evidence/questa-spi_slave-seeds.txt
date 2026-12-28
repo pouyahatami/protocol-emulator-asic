@@ -1,0 +1,69 @@
+Commit:  fd4024af6228017d2519889a27678a495ed548ba (branch add-host-registers, PR #10)
+Date:    2026-12-28
+Command: in test/spi_slave, run.do with +seed=2 and then +seed=7 added to the vsim line
+Tool:    Questa Altera Starter FPGA Edition-64 2025.2
+Note:    excerpt; tool banner, compile messages and local paths removed
+
+seed = 2
+[0] core at clk/16
+[232240000] test_partial_word_is_dropped
+[241640000] test_sclk_ignored_while_deselected
+[249440000] test_unknown_opcode
+[329240000] test_memory_size_bursts
+[5647880000] test_read_aborted_mid_word
+[5745280000] test_min_cs_gap
+[5880200000] test_min_cs_setup
+[5943360000] test_min_cs_hold
+[6069440000] test_pauses_inside_burst
+[6328280000] test_load_priority_over_shift
+[6334480000] test_load_on_16th_fall
+[6345800000] test_load_while_deselected
+[6346340000] test_reset_mid_burst
+[6402140000] core at clk/18
+[6662540000] core at clk/26
+[7035580000] core at clk/50
+[7746540000] core at clk/200
+[10569500000] core with jittered sclk and mosi, pass 0
+[10883460000] core with jittered sclk and mosi, pass 1
+[11203780000] core with jittered sclk and mosi, pass 2
+PASS at all legal timings
+info: sclk = clk/14 passes
+info: sclk = clk/12 passes
+info: sclk = clk/10 passes
+info: sclk = clk/8 passes
+info: sclk = clk/6 passes
+info: sclk = clk/4  fails
+PASS: all spi_slave tests passed
+Errors: 0, Warnings: 0
+
+seed = 7
+[0] core at clk/16
+[232240000] test_partial_word_is_dropped
+[241640000] test_sclk_ignored_while_deselected
+[249440000] test_unknown_opcode
+[329240000] test_memory_size_bursts
+[5647880000] test_read_aborted_mid_word
+[5745280000] test_min_cs_gap
+[5880200000] test_min_cs_setup
+[5943360000] test_min_cs_hold
+[6069440000] test_pauses_inside_burst
+[6328280000] test_load_priority_over_shift
+[6334480000] test_load_on_16th_fall
+[6345800000] test_load_while_deselected
+[6346340000] test_reset_mid_burst
+[6402140000] core at clk/18
+[6662540000] core at clk/26
+[7035580000] core at clk/50
+[7746540000] core at clk/200
+[10569500000] core with jittered sclk and mosi, pass 0
+[10885540000] core with jittered sclk and mosi, pass 1
+[11202580000] core with jittered sclk and mosi, pass 2
+PASS at all legal timings
+info: sclk = clk/14 passes
+info: sclk = clk/12 passes
+info: sclk = clk/10 passes
+info: sclk = clk/8 passes
+info: sclk = clk/6 passes
+info: sclk = clk/4  fails
+PASS: all spi_slave tests passed
+Errors: 0, Warnings: 0

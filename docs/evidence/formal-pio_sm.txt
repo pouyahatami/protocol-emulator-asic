@@ -1,0 +1,90 @@
+Commit:  7fafd098c59895d5de0a4c4bcd4216690bb7beb7 (branch pio-sm-rx)
+Date:    2026-12-28
+Command: cd test/formal && sby -f <name>.sby, for the 4 names below
+Tool:    SymbiYosys with Yosys 0.70+360
+Note:    excerpt; tool banner, compile messages and local paths removed
+
+=== pio_sm
+SBY  1:10:42 [pio_sm_prove] engine_0.induction: Status returned by engine for induction: pass
+SBY  1:10:45 [pio_sm_cover] engine_0: Status returned by engine: pass
+SBY  1:10:45 [pio_sm_cover] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:06 (6)
+SBY  1:10:45 [pio_sm_cover] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:07 (7)
+SBY  1:10:45 [pio_sm_cover] summary: engine_0 (smtbmc boolector) returned pass
+SBY  1:10:45 [pio_sm_cover] summary: cover trace: pio_sm_cover/engine_0/trace0.vcd
+SBY  1:10:45 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c4_in_window_crosses_missing_pins at pio_sm_formal.sv:180.3-182.31 step 3
+SBY  1:10:45 [pio_sm_cover] summary: cover trace: pio_sm_cover/engine_0/trace1.vcd
+SBY  1:10:45 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c7_wait_1_pin_wraps at pio_sm_formal.sv:187.3-189.58 step 3
+SBY  1:10:45 [pio_sm_cover] summary: cover trace: pio_sm_cover/engine_0/trace2.vcd
+SBY  1:10:45 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c6_wait_released_after_stall at pio_sm_formal.sv:185.3-186.55 step 4
+SBY  1:10:45 [pio_sm_cover] summary: cover trace: pio_sm_cover/engine_0/trace3.vcd
+SBY  1:10:45 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c5_full_isr_pushed at pio_sm_formal.sv:183.3-184.53 step 4
+SBY  1:10:45 [pio_sm_cover] summary: cover trace: pio_sm_cover/engine_0/trace4.vcd
+SBY  1:10:45 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c2_push_stalled at pio_sm_formal.sv:176.3-177.41 step 4
+SBY  1:10:45 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c3_push_after_stall at pio_sm_formal.sv:178.3-179.37 step 4
+SBY  1:10:45 [pio_sm_cover] summary: and 1 further trace
+SBY  1:10:45 [pio_sm_cover] summary: see pio_sm_cover/PASS for a complete summary
+SBY  1:10:45 [pio_sm_cover] DONE (PASS, rc=0)
+SBY  1:11:22 [pio_sm_prove] engine_0.basecase: Status returned by engine for basecase: pass
+SBY  1:11:22 [pio_sm_prove] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:42 (42)
+SBY  1:11:22 [pio_sm_prove] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:50 (50)
+SBY  1:11:22 [pio_sm_prove] summary: engine_0 (smtbmc boolector) returned pass for basecase
+SBY  1:11:22 [pio_sm_prove] summary: engine_0 (smtbmc boolector) returned pass for induction
+SBY  1:11:22 [pio_sm_prove] summary: engine_0 did not produce any traces
+SBY  1:11:22 [pio_sm_prove] summary: successful proof by k-induction.
+SBY  1:11:22 [pio_sm_prove] DONE (PASS, rc=0)
+
+=== pio_sm_ctrl
+SBY  1:10:36 [pio_sm_ctrl_prove] engine_0.induction: Status returned by engine for induction: pass
+SBY  1:10:36 [pio_sm_ctrl_cover] engine_0: Status returned by engine: pass
+SBY  1:10:36 [pio_sm_ctrl_cover] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:01 (1)
+SBY  1:10:36 [pio_sm_ctrl_cover] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:01 (1)
+SBY  1:10:36 [pio_sm_ctrl_cover] summary: engine_0 (smtbmc boolector) returned pass
+SBY  1:10:36 [pio_sm_ctrl_cover] summary: cover trace: pio_sm_ctrl_cover/engine_0/trace0.vcd
+SBY  1:10:36 [pio_sm_ctrl_cover] summary:   reached cover statement pio_sm_ctrl_formal.c1_delay_load at pio_sm_ctrl_formal.sv:130.3-130.61 step 1
+SBY  1:10:36 [pio_sm_ctrl_cover] summary: cover trace: pio_sm_ctrl_cover/engine_0/trace1.vcd
+SBY  1:10:36 [pio_sm_ctrl_cover] summary:   reached cover statement pio_sm_ctrl_formal.c2_delay_dec at pio_sm_ctrl_formal.sv:131.3-131.59 step 1
+SBY  1:10:36 [pio_sm_ctrl_cover] summary: cover trace: pio_sm_ctrl_cover/engine_0/trace2.vcd
+SBY  1:10:36 [pio_sm_ctrl_cover] summary:   reached cover statement pio_sm_ctrl_formal.c7_unsup_held at pio_sm_ctrl_formal.sv:140.3-141.61 step 4
+SBY  1:10:36 [pio_sm_ctrl_cover] summary: cover trace: pio_sm_ctrl_cover/engine_0/trace3.vcd
+SBY  1:10:36 [pio_sm_ctrl_cover] summary:   reached cover statement pio_sm_ctrl_formal.c4_commit_from_stall at pio_sm_ctrl_formal.sv:134.3-135.59 step 4
+SBY  1:10:36 [pio_sm_ctrl_cover] summary: cover trace: pio_sm_ctrl_cover/engine_0/trace4.vcd
+SBY  1:10:36 [pio_sm_ctrl_cover] summary:   reached cover statement pio_sm_ctrl_formal.c9_disable_from_stall at pio_sm_ctrl_formal.sv:144.3-145.71 step 5
+SBY  1:10:36 [pio_sm_ctrl_cover] summary: and 4 further traces
+SBY  1:10:36 [pio_sm_ctrl_cover] summary: see pio_sm_ctrl_cover/PASS for a complete summary
+SBY  1:10:36 [pio_sm_ctrl_cover] DONE (PASS, rc=0)
+SBY  1:10:38 [pio_sm_ctrl_prove] engine_0.basecase: Status returned by engine for basecase: pass
+SBY  1:10:38 [pio_sm_ctrl_prove] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:03 (3)
+SBY  1:10:38 [pio_sm_ctrl_prove] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:04 (4)
+SBY  1:10:38 [pio_sm_ctrl_prove] summary: engine_0 (smtbmc boolector) returned pass for basecase
+SBY  1:10:38 [pio_sm_ctrl_prove] summary: engine_0 (smtbmc boolector) returned pass for induction
+SBY  1:10:38 [pio_sm_ctrl_prove] summary: engine_0 did not produce any traces
+SBY  1:10:38 [pio_sm_ctrl_prove] summary: successful proof by k-induction.
+SBY  1:10:38 [pio_sm_ctrl_prove] DONE (PASS, rc=0)
+
+=== pio_sm_delay
+SBY  1:10:38 [pio_sm_delay_cover] engine_0: Status returned by engine: pass
+SBY  1:10:38 [pio_sm_delay_cover] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:00 (0)
+SBY  1:10:38 [pio_sm_delay_cover] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:00 (0)
+SBY  1:10:38 [pio_sm_delay_cover] summary: engine_0 (smtbmc boolector) returned pass
+SBY  1:10:38 [pio_sm_delay_cover] summary: cover trace: pio_sm_delay_cover/engine_0/trace0.vcd
+SBY  1:10:38 [pio_sm_delay_cover] summary:   reached cover statement pio_sm_delay_formal._witness_.check_pio_sm_delay_formal_sv_49_cover_22 at pio_sm_delay_formal.sv:49.7-49.92 step 3
+SBY  1:10:38 [pio_sm_delay_cover] summary: cover trace: pio_sm_delay_cover/engine_0/trace1.vcd
+SBY  1:10:38 [pio_sm_delay_cover] summary:   reached cover statement pio_sm_delay_formal._witness_.check_pio_sm_delay_formal_sv_52_cover_27 at pio_sm_delay_formal.sv:52.7-52.61 step 4
+SBY  1:10:38 [pio_sm_delay_cover] DONE (PASS, rc=0)
+
+=== pio_sm_osr
+SBY  1:10:39 [pio_sm_osr_cover] engine_0: Status returned by engine: pass
+SBY  1:10:39 [pio_sm_osr_cover] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:00 (0)
+SBY  1:10:39 [pio_sm_osr_cover] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:00 (0)
+SBY  1:10:39 [pio_sm_osr_cover] summary: engine_0 (smtbmc boolector) returned pass
+SBY  1:10:39 [pio_sm_osr_cover] summary: cover trace: pio_sm_osr_cover/engine_0/trace0.vcd
+SBY  1:10:39 [pio_sm_osr_cover] summary:   reached cover statement pio_sm_osr_formal._witness_.check_pio_sm_osr_formal_sv_130_cover_176 at pio_sm_osr_formal.sv:130.7-130.61 step 3
+SBY  1:10:39 [pio_sm_osr_cover] summary: cover trace: pio_sm_osr_cover/engine_0/trace1.vcd
+SBY  1:10:39 [pio_sm_osr_cover] summary:   reached cover statement pio_sm_osr_formal._witness_.check_pio_sm_osr_formal_sv_127_cover_174 at pio_sm_osr_formal.sv:127.7-127.32 step 3
+SBY  1:10:39 [pio_sm_osr_cover] DONE (PASS, rc=0)
+SBY  1:10:45 [pio_sm_osr_bmc] engine_0: Status returned by engine: pass
+SBY  1:10:45 [pio_sm_osr_bmc] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:06 (6)
+SBY  1:10:45 [pio_sm_osr_bmc] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:06 (6)
+SBY  1:10:45 [pio_sm_osr_bmc] summary: engine_0 (smtbmc boolector) returned pass
+SBY  1:10:45 [pio_sm_osr_bmc] summary: engine_0 did not produce any traces
+SBY  1:10:45 [pio_sm_osr_bmc] DONE (PASS, rc=0)

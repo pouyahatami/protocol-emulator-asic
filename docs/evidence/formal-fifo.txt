@@ -1,0 +1,30 @@
+Commit:  fd4024af6228017d2519889a27678a495ed548ba (branch add-host-registers, PR #10)
+Date:    2026-12-28
+Command: cd test/formal && sby -f fifo.sby
+Tool:    SymbiYosys with Yosys 0.70+360, engine smtbmc boolector
+Note:    excerpt; tool banner, compile messages and local paths removed
+
+SBY  1:09:24 [fifo_prove] engine_0.induction: Status returned by engine for induction: pass
+SBY  1:09:25 [fifo_cover] engine_0: Status returned by engine: pass
+SBY  1:09:25 [fifo_cover] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:06 (6)
+SBY  1:09:25 [fifo_cover] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:05 (5)
+SBY  1:09:25 [fifo_cover] summary: engine_0 (smtbmc boolector) returned pass
+SBY  1:09:25 [fifo_cover] summary: cover trace: fifo_cover/engine_0/trace0.vcd
+SBY  1:09:25 [fifo_cover] summary:   reached cover statement fifo_formal.c4_push_pop_while_empty at fifo_formal.sv:136.3-137.55 step 3
+SBY  1:09:25 [fifo_cover] summary: cover trace: fifo_cover/engine_0/trace1.vcd
+SBY  1:09:25 [fifo_cover] summary:   reached cover statement fifo_formal.c1_full at fifo_formal.sv:130.3-131.22 step 6
+SBY  1:09:25 [fifo_cover] summary: cover trace: fifo_cover/engine_0/trace2.vcd
+SBY  1:09:25 [fifo_cover] summary:   reached cover statement fifo_formal.c5_full_after_wrap at fifo_formal.sv:138.3-139.40 step 7
+SBY  1:09:25 [fifo_cover] summary: cover trace: fifo_cover/engine_0/trace3.vcd
+SBY  1:09:25 [fifo_cover] summary:   reached cover statement fifo_formal.c2_overflow at fifo_formal.sv:132.3-133.26 step 7
+SBY  1:09:25 [fifo_cover] summary: cover trace: fifo_cover/engine_0/trace4.vcd
+SBY  1:09:25 [fifo_cover] summary:   reached cover statement fifo_formal.c3_push_pop_while_full at fifo_formal.sv:134.3-135.65 step 7
+SBY  1:09:25 [fifo_cover] DONE (PASS, rc=0)
+SBY  1:10:02 [fifo_prove] engine_0.basecase: Status returned by engine for basecase: pass
+SBY  1:10:02 [fifo_prove] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:44 (44)
+SBY  1:10:02 [fifo_prove] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:42 (42)
+SBY  1:10:02 [fifo_prove] summary: engine_0 (smtbmc boolector) returned pass for basecase
+SBY  1:10:02 [fifo_prove] summary: engine_0 (smtbmc boolector) returned pass for induction
+SBY  1:10:02 [fifo_prove] summary: engine_0 did not produce any traces
+SBY  1:10:02 [fifo_prove] summary: successful proof by k-induction.
+SBY  1:10:02 [fifo_prove] DONE (PASS, rc=0)

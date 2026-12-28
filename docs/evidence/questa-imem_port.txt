@@ -1,0 +1,12 @@
+Commit:  fd4024af6228017d2519889a27678a495ed548ba (branch add-host-registers, PR #10)
+Date:    2026-12-28
+Command: cd test/imem_port && vsim -c -do "do run.do; quit -f"
+Tool:    Questa Altera Starter FPGA Edition-64 2025.2
+Note:    excerpt; tool banner, compile messages and local paths removed
+
+[0] test_every_address_is_distinct
+[10320000] test_alternating_banks
+[10880000] test_bank_boundaries
+[11360000] test_dout_holds_after_read
+PASS: all imem_port tests passed (316 read checks)
+Errors: 0, Warnings: 1, Suppressed Errors: 22

@@ -1,0 +1,20 @@
+Commit:  fd4024af6228017d2519889a27678a495ed548ba (branch add-host-registers, PR #10)
+Date:    2026-12-28
+Command: cd test/host_regs && vsim -c -do "do run.do; quit -f"
+Tool:    Questa Altera Starter FPGA Edition-64 2025.2
+Note:    test names and summary only; the full log also has one line for each check
+
+Test 1: register map, reset values
+Test 2: configuration, write and read back
+Test 3: configuration, writes while enabled
+Test 4: register control, enable and restart
+Test 5: TX FIFO
+Test 6: TX FIFO, push and pop on the same clock while full
+Test 7: RX FIFO
+Test 8: RX FIFO, interrupted and invalid words
+Test 9: register control, restart with data in every FIFO
+Test 10: status and address hold
+Test 11: register map, read-only and unused addresses
+Test 12: register control, reset during use
+PASS: host_regs_tb, all checks passed
+Errors: 0, Warnings: 3, Suppressed Errors: 32

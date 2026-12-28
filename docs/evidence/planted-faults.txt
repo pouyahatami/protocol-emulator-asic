@@ -1,0 +1,75 @@
+Commit:  fd4024af6228017d2519889a27678a495ed548ba (branch add-host-registers, PR #10)
+Date:    2026-12-28
+Command: bootloader: vsim -c -do "do run.do; quit -f"; host_regs: make test-host-regs; spi_slave: sby -f spi_slave.sby bmc. Each ran on a copy with one fault added
+Tool:    Questa Altera Starter FPGA Edition-64 2025.2; Icarus Verilog 12.0; SymbiYosys with Yosys 0.70+360
+Note:    first errors and summary of each run
+
+=== bootloader.sv, planted fault (diff from the commit)
+141c141
+<             sram_addr = rx_word[ADDR_WIDTH-1:0];
+---
+>             sram_addr = addr_q;
+--- bootloader_tb
+** Error: read addr 5: got xxxx, expected 7da4
+** Error: read addr 17: got xxxx, expected beef
+** Error: read addr 254: got xxxx, expected 1111
+FAIL: 15 error(s)
+
+=== bootloader.sv, planted fault (diff from the commit)
+130c130
+<           addr_d   = addr_q + ADDR_WIDTH'(1);
+---
+>           addr_d   = addr_q + ADDR_WIDTH'(2);
+--- bootloader_tb
+** Error: read addr 6: got xxxx, expected c7c6
+** Error: read addr 7: got c7c6, expected 699e
+** Error: read addr 8: got xxxx, expected 9ebe
+FAIL: 26 error(s)
+
+=== host_regs.sv, planted fault (diff from the commit)
+126c126
+<     assign rxf_pop      = reg_sent && rx_byte_loaded_q && sm_select[n] && (offset == OFFSET_RXF);
+---
+>     assign rxf_pop      = reg_load && sm_select[n] && (offset == OFFSET_RXF);
+--- host_regs_tb
+FAIL the interrupted word is sent again: got 0000, expected 8000
+FAIL: host_regs_tb, 1 check(s) failed
+
+=== host_regs.sv, planted fault (diff from the commit)
+126c126
+<     assign rxf_pop      = reg_sent && rx_byte_loaded_q && sm_select[n] && (offset == OFFSET_RXF);
+---
+>     assign rxf_pop      = reg_sent && sm_select[n] && (offset == OFFSET_RXF);
+--- host_regs_tb
+FAIL a byte that arrives during an invalid word stays: got 0000, expected 805a
+FAIL a status read removes no byte: got 0000, expected 8066
+FAIL a word loaded before reset removes no byte: got 0000, expected 8045
+FAIL: host_regs_tb, 3 check(s) failed
+
+=== host_regs.sv, planted fault (diff from the commit)
+124c124
+<     assign config_write = reg_wen && sm_select[n] && !sm_enable[n];
+---
+>     assign config_write = reg_wen && sm_select[n];
+--- host_regs_tb
+FAIL only SM 0 is enabled: 5 of 256 addresses differ, first 10 reads 0a0a, expected 0001
+FAIL only SM 1 is enabled: 5 of 256 addresses differ, first 20 reads 0a0a, expected 0001
+FAIL only SM 2 is enabled: 5 of 256 addresses differ, first 30 reads 0a0a, expected 0001
+FAIL only SM 3 is enabled: 5 of 256 addresses differ, first 40 reads 0a0a, expected 0001
+FAIL: host_regs_tb, 4 check(s) failed
+
+=== spi_slave.sv, planted fault (diff from the commit)
+83,84d82
+<     end else if (!cs_asserted) begin
+<       bit_cnt_q <= '0;
+--- formal
+SBY  1:20:10 [spi_slave_bmc] summary:   failed assertion spi_slave_formal._witness_.check_spi_slave_formal_sv_97_assert_51 at spi_slave_formal.sv:97.7-97.34 step 34
+SBY  1:20:10 [spi_slave_bmc] DONE (FAIL, rc=2)
+
+=== spi_slave.sv, planted fault (diff from the commit)
+127,128d126
+<     end else if (!cs_asserted) begin
+<       tx_shift_q <= '0;
+--- formal
+SBY  1:20:09 [spi_slave_bmc] summary:   failed assertion spi_slave_formal._witness_.check_spi_slave_formal_sv_104_assert_57 at spi_slave_formal.sv:104.7-104.21 step 3
+SBY  1:20:09 [spi_slave_bmc] DONE (FAIL, rc=2)

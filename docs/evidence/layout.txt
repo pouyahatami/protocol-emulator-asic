@@ -1,0 +1,76 @@
+Commit:  fd4024af6228017d2519889a27678a495ed548ba (branch add-host-registers, PR #10)
+Date:    2026-12-28
+Command: GitHub Actions workflow gds, run 52250214974
+Tool:    Tiny Tapeout tt-gds-action, branch ihp-cmos5l
+Note:    selected lines from the build artifacts of that run
+
+=== precheck/results.md
+| Check | Result |
+|-----------|--------|
+| KLayout pin label overlapping drawing | ✅ |
+| KLayout SG13CMOS5L DRC | ✅ |
+| KLayout zero area | ✅ |
+| KLayout Checks | ✅ |
+| Pin check | ✅ |
+| Boundary check | ✅ |
+| Layer check | ✅ |
+| Cell name check | ✅ |
+| Analog pin check | ✅ |
+
+=== final/metrics.json (selected)
+"timing__hold__ws__corner:nom_fast_1p32V_m40C": 0.12472007113421164,
+"timing__setup__ws__corner:nom_fast_1p32V_m40C": 13.982810860512796,
+"timing__hold__ws__corner:nom_slow_1p08V_125C": 0.668828789060839,
+"timing__setup__ws__corner:nom_slow_1p08V_125C": 11.376859776274511,
+"timing__hold__ws__corner:nom_typ_1p20V_25C": 0.30752679051500914,
+"timing__setup__ws__corner:nom_typ_1p20V_25C": 13.027170821917002,
+"design__max_slew_violation__count": 28,
+"design__max_fanout_violation__count": 24,
+"design__max_cap_violation__count": 11,
+"timing__hold__ws": 0.12472007113421164,
+"timing__setup__ws": 11.376859776274511,
+"timing__hold_vio__count": 0,
+"timing__setup_vio__count": 0,
+"design__die__bbox": "0.0 0.0 1724.16 710.64",
+"design__core__area": 1208170,
+"design__instance__count__stdcell": 2834,
+"design__instance__area__stdcell": 41482.6,
+"design__instance__count__macros": 4,
+"design__instance__area__macros": 60961.8,
+"design__instance__utilization": 0.0847929,
+"design__instance__count__class:sequential_cell": 327,
+"antenna__violating__nets": 0,
+"route__drc_errors": 0,
+"design__lvs_error__count": 0,
+
+=== 65-netgen-lvs/reports/lvs.netgen.rpt
+Final result: Circuits match uniquely.
+
+=== 57-openroad-irdropreport/openroad-irdropreport.log
+[INFO PSM-0040] All shapes on net VPWR are connected.
+Worstcase IR drop: 8.46e-05 V
+[INFO PSM-0040] All shapes on net VGND are connected.
+Worstcase IR drop: 7.49e-05 V
+
+=== 56-openroad-stapostpnr/nom_slow_1p08V_125C/checks.rpt
+max slew
+
+Pin                                        Limit        Slew       Slack
+------------------------------------------------------------------------
+i_imem3/A_WEN                           0.595200    1.435899   -0.840699 (VIOLATED)
+i_imem2/A_WEN                           0.595200    1.435064   -0.839864 (VIOLATED)
+i_imem0/A_WEN                           0.595200    1.434042   -0.838842 (VIOLATED)
+i_imem1/A_WEN                           0.595200    1.433701   -0.838501 (VIOLATED)
+...
+max capacitance
+
+Pin                                        Limit         Cap       Slack
+------------------------------------------------------------------------
+i_imem0/A_DOUT[6]                       0.064000    0.099420   -0.035420 (VIOLATED)
+i_imem3/A_DOUT[6]                       0.064000    0.094679   -0.030679 (VIOLATED)
+i_imem0/A_DOUT[13]                      0.064000    0.080967   -0.016967 (VIOLATED)
+i_imem3/A_DOUT[13]                      0.064000    0.080757   -0.016757 (VIOLATED)
+...
+max slew violation count 28
+max fanout violation count 24
+max cap violation count 11

@@ -1,0 +1,177 @@
+Commit:  fd4024af6228017d2519889a27678a495ed548ba (branch add-host-registers, PR #10)
+Date:    2026-12-28
+Command: make test-host-regs
+Tool:    Icarus Verilog 12.0
+Note:    excerpt; tool banner, compile messages and local paths removed
+
+Test 1: register map, reset values
+  pass resets are released on the first clock: got 000f
+  pass reset values: all 256 addresses read their expected value
+  pass reset configuration, SM 0: got 00011f00000010001000
+  pass reset configuration, SM 1: got 00011f00000010001000
+  pass reset configuration, SM 2: got 00011f00000010001000
+  pass reset configuration, SM 3: got 00011f00000010001000
+  pass no state machine is enabled: got 0000
+Test 2: configuration, write and read back
+  pass ones in SM 0 offset 0: all 256 addresses read their expected value
+  pass ones in SM 0 offset 1: all 256 addresses read their expected value
+  pass ones in SM 0 offset 2: all 256 addresses read their expected value
+  pass ones in SM 0 offset 3: all 256 addresses read their expected value
+  pass ones in SM 0 offset 4: all 256 addresses read their expected value
+  pass ones in SM 1 offset 0: all 256 addresses read their expected value
+  pass ones in SM 1 offset 1: all 256 addresses read their expected value
+  pass ones in SM 1 offset 2: all 256 addresses read their expected value
+  pass ones in SM 1 offset 3: all 256 addresses read their expected value
+  pass ones in SM 1 offset 4: all 256 addresses read their expected value
+  pass ones in SM 2 offset 0: all 256 addresses read their expected value
+  pass ones in SM 2 offset 1: all 256 addresses read their expected value
+  pass ones in SM 2 offset 2: all 256 addresses read their expected value
+  pass ones in SM 2 offset 3: all 256 addresses read their expected value
+  pass ones in SM 2 offset 4: all 256 addresses read their expected value
+  pass ones in SM 3 offset 0: all 256 addresses read their expected value
+  pass ones in SM 3 offset 1: all 256 addresses read their expected value
+  pass ones in SM 3 offset 2: all 256 addresses read their expected value
+  pass ones in SM 3 offset 3: all 256 addresses read their expected value
+  pass ones in SM 3 offset 4: all 256 addresses read their expected value
+  pass random values in all 20 registers: all 256 addresses read their expected value
+  pass random configuration, SM 0: got 35241e0116091603100d
+  pass random configuration, SM 1: got 998d040512120301000d
+  pass random configuration, SM 2: got f1760d1d170d170c0019
+  pass random configuration, SM 3: got 24c60405120a17051017
+Test 3: configuration, writes while enabled
+  pass only SM 0 is enabled: all 256 addresses read their expected value
+  pass only SM 1 is enabled: all 256 addresses read their expected value
+  pass only SM 2 is enabled: all 256 addresses read their expected value
+  pass only SM 3 is enabled: all 256 addresses read their expected value
+  pass SM 3 accepts writes after it is disabled: got 1234
+Test 4: register control, enable and restart
+  pass enable bits before the write: got 0000
+  pass enable bits one clock later: got 000b
+  pass CTRL[15:8] restarts nothing: got 000f
+  pass SM 1 and SM 2 restart: got 0009
+  pass restart bits read 0: got 000b
+  pass restart lasts one clock: got 000f
+  pass restart keeps the enable bits: got 000b
+Test 5: TX FIFO
+  pass SM 0 TX not empty: got f0e0
+  pass SM 0 TX full, no overflow: all 256 addresses read their expected value
+  pass SM 0 TX overflow: all 256 addresses read their expected value
+  pass SM 0 byte 0: got 00a0
+  pass SM 0 byte 1: got 00a1
+  pass SM 0 byte 2: got 00a2
+  pass SM 0 byte 3: got 00a3
+  pass TX empty after the last byte: got 000f
+  pass SM 1 TX not empty: got f0d0
+  pass SM 1 TX full, no overflow: all 256 addresses read their expected value
+  pass SM 1 TX overflow: all 256 addresses read their expected value
+  pass SM 1 byte 0: got 00a0
+  pass SM 1 byte 1: got 00a1
+  pass SM 1 byte 2: got 00a2
+  pass SM 1 byte 3: got 00a3
+  pass TX empty after the last byte: got 000f
+  pass SM 2 TX not empty: got f0b0
+  pass SM 2 TX full, no overflow: all 256 addresses read their expected value
+  pass SM 2 TX overflow: all 256 addresses read their expected value
+  pass SM 2 byte 0: got 00a0
+  pass SM 2 byte 1: got 00a1
+  pass SM 2 byte 2: got 00a2
+  pass SM 2 byte 3: got 00a3
+  pass TX empty after the last byte: got 000f
+  pass SM 3 TX not empty: got f070
+  pass SM 3 TX full, no overflow: all 256 addresses read their expected value
+  pass SM 3 TX overflow: all 256 addresses read their expected value
+  pass SM 3 byte 0: got 00a0
+  pass SM 3 byte 1: got 00a1
+  pass SM 3 byte 2: got 00a2
+  pass SM 3 byte 3: got 00a3
+  pass TX empty after the last byte: got 000f
+Test 6: TX FIFO, push and pop on the same clock while full
+  pass no overflow: got 0000
+  pass byte 1: got 0001
+  pass byte 2: got 0002
+  pass byte 3: got 0003
+  pass byte written while full: got 0077
+Test 7: RX FIFO
+  pass SM 0 empty RX: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX full reaches the state machine: got 0001
+  pass SM 0 RX full: all 256 addresses read their expected value
+  pass SM 0 byte 0: got 80c0
+  pass SM 0 byte 1: got 80c1
+  pass SM 0 byte 2: got 80c2
+  pass SM 0 byte 3: got 80c3
+  pass read past the last byte: got 0000
+  pass SM 1 empty RX: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX full reaches the state machine: got 0002
+  pass SM 1 RX full: all 256 addresses read their expected value
+  pass SM 1 byte 0: got 80c0
+  pass SM 1 byte 1: got 80c1
+  pass SM 1 byte 2: got 80c2
+  pass SM 1 byte 3: got 80c3
+  pass read past the last byte: got 0000
+  pass SM 2 empty RX: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX full reaches the state machine: got 0004
+  pass SM 2 RX full: all 256 addresses read their expected value
+  pass SM 2 byte 0: got 80c0
+  pass SM 2 byte 1: got 80c1
+  pass SM 2 byte 2: got 80c2
+  pass SM 2 byte 3: got 80c3
+  pass read past the last byte: got 0000
+  pass SM 3 empty RX: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX not full yet: got 0000
+  pass RX full reaches the state machine: got 0008
+  pass SM 3 RX full: all 256 addresses read their expected value
+  pass SM 3 byte 0: got 80c0
+  pass SM 3 byte 1: got 80c1
+  pass SM 3 byte 2: got 80c2
+  pass SM 3 byte 3: got 80c3
+  pass read past the last byte: got 0000
+Test 8: RX FIFO, interrupted and invalid words
+  pass a zero byte is valid: got 8000
+  pass the interrupted word is sent again: got 8000
+  pass the FIFO is now empty: got 0000
+  pass a byte that arrives during an invalid word stays: got 805a
+  pass a status read removes no byte: got 8066
+  pass reading RX of SM 1 removes nothing from SM 2: got 8067
+Test 9: register control, restart with data in every FIFO
+  pass restart SM 0: all 256 addresses read their expected value
+  pass restart SM 1: all 256 addresses read their expected value
+  pass restart SM 2: all 256 addresses read their expected value
+  pass restart SM 3: all 256 addresses read their expected value
+Test 10: status and address hold
+  pass SM 0 PC and stalled: got 0115
+  pass SM 0 PC and unsupported: got 0215
+  pass the next SM is not affected: got 0000
+  pass SM 1 PC and stalled: got 0115
+  pass SM 1 PC and unsupported: got 0215
+  pass the next SM is not affected: got 0000
+  pass SM 2 PC and stalled: got 0115
+  pass SM 2 PC and unsupported: got 0215
+  pass the next SM is not affected: got 0000
+  pass SM 3 PC and stalled: got 0115
+  pass SM 3 PC and unsupported: got 0215
+  pass the next SM is not affected: got 0000
+  pass addresses with a wrong hold flag: got 0000
+Test 11: register map, read-only and unused addresses
+  pass after writes to every other address: all 256 addresses read their expected value
+  pass no state machine was enabled: got 0000
+Test 12: register control, reset during use
+  pass state machines are held in reset: got 0000
+  pass reset during use: all 256 addresses read their expected value
+  pass reset disables every state machine: got 0000
+  pass a word loaded before reset removes no byte: got 8045
+PASS: host_regs_tb, all checks passed
