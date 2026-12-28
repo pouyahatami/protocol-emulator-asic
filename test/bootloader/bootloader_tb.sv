@@ -11,8 +11,8 @@
 // top level
 module bootloader_tb;
 
-  // 50MHz clk
-  localparam int          CLK_PERIOD_NS        = 20;
+  // 60 MHz clk, rounded so that each half period is a whole number of 1 ps steps
+  localparam realtime     CLK_PERIOD_NS        = 16.666;
 
   // Four RM_IHPSG13_1P_64x16_c2 macros joined by imem_port: 256 words of 16 bits. Reads have one
   // clock cycle of latency
@@ -187,7 +187,7 @@ module bootloader_tb;
   initial begin
     clk = 1'b0;
     forever begin
-      #(CLK_PERIOD_NS / 2) clk = ~clk;
+      #(CLK_PERIOD_NS / 2.0) clk = ~clk;
     end
   end
 

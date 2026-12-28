@@ -9,7 +9,8 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly
 
-CLOCK_PERIOD_NS = 20
+# 60 MHz, rounded so that each half period is a whole number of 1 ps steps
+CLOCK_PERIOD_NS = 16.666
 DATA_WIDTH = 8
 DEPTH = 4
 

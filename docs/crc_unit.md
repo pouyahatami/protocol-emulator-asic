@@ -10,7 +10,7 @@ to `MAX_CRC_WIDTH` bits.
 
 The block exists because a PIO-style instruction set has no XOR. A receiver must check a CRC
 before it answers. For example, a USB receiver must not send ACK for a data packet with a bad
-CRC16, and it has about 7 bit times (about 224 `clk` cycles at 48 MHz) to decide. See
+CRC16, and it has about 7 bit times (about 280 `clk` cycles at 60 MHz) to decide. See
 `protocol-emulator-research/architecture/usb-low-speed-pmod.md` in the research repository.
 
 ## Parameters
