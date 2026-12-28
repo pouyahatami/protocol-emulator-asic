@@ -25,3 +25,7 @@ test/imem_port/*.wlf
 test/spi_slave/work/
 test/spi_slave/transcript
 test/spi_slave/*.wlf
+test/formal/*_bmc/
+test/formal/*_cover/
+test/formal/*_prove/
+test/formal/*/status.sqlite

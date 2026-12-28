@@ -5,6 +5,7 @@ This directory will contain accepted, implementation-facing specifications.
 Accepted documents:
 
 - [`host-interface.md`](host-interface.md) — program loading, configuration, FIFO access, and status.
+- [`control-fsm.md`](control-fsm.md) — one SM's ports, internal signals, and control FSM.
 
 Proposed documents:
 

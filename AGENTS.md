@@ -44,6 +44,8 @@ Flag conflicts and update the lower-priority source.
   for every port only when no signal names match.
 - Keep clocked and combinational logic clearly separated.
 - Use nonblocking assignments in sequential logic.
+- Declare FSM states as a `typedef enum logic [N:0]` with explicit encodings, so waveform
+  viewers show state names. Use `localparam` for other constants.
 - Use the same file header in every source file.
 - Keep the module comment to one line that states what the module does. Put the explanation,
   such as address decoding, latency, and key constraints, in a Markdown document under `docs/`,
