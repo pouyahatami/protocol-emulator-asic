@@ -5,7 +5,7 @@ project:
   discord:      "pouyah10"      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
   description:  "A firmware-programmable engine for deterministic hardware protocols" # One line description of what your project does
   language:     "SystemVerilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
-  clock_hz:     50000000 # Initial target; update if implementation results require it
+  clock_hz:     60000000 # 40 clk cycles per low-speed USB bit, 6 per 10BASE-T bit; see ADR-006
 
   # How many tiles your design occupies? A single tile is about 167x108 uM.
   tiles: "8x4"          # Competition allocation

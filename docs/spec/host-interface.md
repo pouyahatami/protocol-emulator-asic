@@ -110,12 +110,12 @@ and restores the reset values. It does not change the instruction memory.
 
 ## Example: UART transmit on SM 0
 
-`P` is the pin number, for example `0C` for `uo_out[4]`. The values give 115,740 baud with a 50 MHz `clk`: 54 clocks per tick and 8
-ticks per bit.
+`P` is the pin number, for example `0C` for `uo_out[4]`. The values give 115,385 baud with a
+60 MHz `clk`: 65 clocks per tick and 8 ticks per bit.
 
 | Transfer (hex words) | Effect |
 |---|---|
 | `0002 0000 9FA0 F727 6001 0642` | Load the program |
-| `0002 0110 0036 0300 1100+P 1100+P 1000` | `CLKDIV`, `WRAP`, `SIDESET`, `OUT` and `IN` |
+| `0002 0110 0041 0300 1100+P 1100+P 1000` | `CLKDIV`, `WRAP`, `SIDESET`, `OUT` and `IN` |
 | `0002 0100 0011` | Restart and enable SM 0 |
 | `0002 0118 0055` | Send byte `0x55` |
