@@ -50,6 +50,18 @@ formal: $(addprefix formal-,$(FORMAL))
 formal-%:
 	cd test/formal && sby -f $*.sby
 
+# Host loader and assembler. Kept as one block so that it adds to test and clean from one place
+.PHONY: test-host clean-host
+test: test-host
+clean: clean-host
+
+test-host:
+	python3 -m pytest -p no:cacheprovider firmware/host/tests
+	$(MAKE) -C firmware/host/sim memory
+
+clean-host:
+	$(MAKE) -C firmware/host/sim clean
+
 # The testbench always exits with status 0, so the last line fails the target unless the
 # testbench printed its PASS summary
 test-crc-unit:

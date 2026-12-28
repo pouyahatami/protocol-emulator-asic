@@ -38,6 +38,9 @@ jobs:
         shell: bash
         run: make test-protocol-decode
 
+      - name: Run host loader and assembler tests
+        run: make test-host
+
       - name: Test Summary
         uses: test-summary/action@v2.4
         with:
