@@ -40,7 +40,7 @@ jobs:
       # The step above leaves the netlist in test/ and sets PDK_ROOT
       - name: Decode the protocol waveforms of the netlist with sigrok
         run: |
-          sudo apt-get install -y sigrok-cli
+          sudo apt-get update && sudo apt-get install -y sigrok-cli
           python test/protocol_decode/run_protocol_checks.py check --gates
 
   viewer:
