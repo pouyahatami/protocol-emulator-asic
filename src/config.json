@@ -31,6 +31,63 @@
   "//": "https://tinytapeout.com/faq/#how-can-i-map-an-additional-external-clock-to-one-of-the-gpios",
   "CLOCK_PORT": "clk",
 
+  "//": "======== IHP SRAM macros (two RM_IHPSG13_1P_64x16_c2 instruction memories) ========",
+  "//": "Follows TinyTapeout/ttihp-cmos5l-sram-example (commit 15ac9bc). The tile PDN is one layer of vertical",
+  "//": "Metal4 stripes, the same layer as the macro's power columns, so pdngen cannot connect the macro.",
+  "//": "Project.ExtendPowerStripes (librelane_plugin_sram_pdn.py) runs after the PDN generator and does it.",
+  "meta": {
+    "flow": "Classic",
+    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
+  },
+
+  "//": "Macro views come from the PDK. All four instances sit on the bottom row, flipped (FS) so that their pins,",
+  "//": "on the macro's bottom edge, face up towards the logic and the tile pins on the top edge.",
+  "//": "x = 3.36 + n x 44.96 um puts each macro's power columns under the PDN stripes (FP_PDN_* below).",
+  "MACROS": {
+    "RM_IHPSG13_1P_64x16_c2": {
+      "instances": {
+        "i_imem0": { "location": [3.36, 3.78], "orientation": "FS" },
+        "i_imem1": { "location": [273.12, 3.78], "orientation": "FS" },
+        "i_imem2": { "location": [542.88, 3.78], "orientation": "FS" },
+        "i_imem3": { "location": [812.64, 3.78], "orientation": "FS" }
+      },
+      "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_64x16_c2.gds"],
+      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_64x16_c2.lef"],
+      "lib": {
+        "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_typ_1p20V_25C.lib"],
+        "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_fast_1p32V_m55C.lib"],
+        "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_slow_1p08V_125C.lib"]
+      }
+    }
+  },
+
+  "//": "Each macro has two supply rails (VDD!, VDDARRAY!) and one ground rail (VSS!).",
+  "PDN_MACRO_CONNECTIONS": [
+    "i_imem0 VPWR VGND VDD! VSS!",
+    "i_imem0 VPWR VGND VDDARRAY! VSS!",
+    "i_imem1 VPWR VGND VDD! VSS!",
+    "i_imem1 VPWR VGND VDDARRAY! VSS!",
+    "i_imem2 VPWR VGND VDD! VSS!",
+    "i_imem2 VPWR VGND VDDARRAY! VSS!",
+    "i_imem3 VPWR VGND VDD! VSS!",
+    "i_imem3 VPWR VGND VDDARRAY! VSS!"
+  ],
+
+  "//": "pdn_cfg.tcl is the LibreLane PDN script without the per-macro grid; ExtendPowerStripes powers the macros.",
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "//": "Extra VPWR/VGND stripe pairs over each macro's bit-cell arrays, for better power delivery.",
+  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
+  "//": "pdngen checks the macro power connections before ExtendPowerStripes makes them, so it reports errors.",
+  "ERROR_ON_PDN_VIOLATIONS": 0,
+
+  "//": "Magic DRC flags errors inside the SRAM macro. The Tiny Tapeout precheck runs the full KLayout DRC deck",
+  "//": "on the final GDS instead.",
+  "RUN_MAGIC_DRC": 0,
+
+  "//": "Magic extracts the SRAM from its LEF abstract, so power stripes over the macro's Metal4 obstruction",
+  "//": "show up as illegal overlaps, although the GDS has no metal there.",
+  "ERROR_ON_ILLEGAL_OVERLAPS": 0,
+
   "//": "Configuration docs: https://librelane.readthedocs.io/en/latest/reference/configuration.html",
 
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
@@ -58,8 +115,12 @@
   "FP_IO_HLENGTH": 2,
   "FP_IO_VLENGTH": 2,
 
-  "FP_PDN_VPITCH": 50.0,
+  "//": "PDN stripes matched to the SRAM's Metal4 power columns: 44.96 = 4 x 11.24 um column pitch,",
+  "//": "2.1 + 3.52 = 5.62 um from VPWR to VGND as in the macro (ttihp-cmos5l-sram-example).",
+  "FP_PDN_VPITCH": 44.96,
   "FP_PDN_VWIDTH": 2.1,
+  "FP_PDN_VSPACING": 3.52,
+  "FP_PDN_VOFFSET": 6.15,
 
   "//": "Clock",
   "RUN_CTS": 1,

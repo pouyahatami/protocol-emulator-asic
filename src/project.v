@@ -6,6 +6,7 @@
 `timescale 1ns/1ps
 `default_nettype none
 
+// Top level: the SPI program loader and the four instruction SRAMs; see docs/info.md
 module tt_um_pouyahatami_protocol_emulator (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
@@ -17,28 +18,121 @@ module tt_um_pouyahatami_protocol_emulator (
     input  wire       rst_n
 );
 
-  // Stage-0 placeholder. There is no protocol engine yet, but every input pin must still reach
-  // an output, otherwise synthesis strips the unused ports and LibreLane's disconnected-pin
-  // checker aborts the GDS flow. Folding the two input buses into one registered value is the
-  // cheapest construct that keeps all nineteen input pins physically connected. Replace this
-  // block wholesale once the Stage-1 datapath and its pin interface are accepted.
-  reg [7:0] input_digest;
+  // Loader pins, as assigned by ADR-004
+  logic sclk;
+  logic cs_n;
+  logic mosi;
+  logic miso;
 
-  // The reset is synchronous and active low: input_digest returns to zero on the first rising
-  // clock edge with rst_n low, and the digest only advances while the design is powered.
-  always @(posedge clk) begin
-    if (!rst_n) begin
-      input_digest <= 8'b0;
-    end else if (ena) begin
-      input_digest <= ui_in ^ uio_in;
-    end
+  assign sclk = ui_in[0];
+  assign cs_n = ui_in[1];
+  assign mosi = ui_in[2];
+
+  // spi_slave to bootloader
+  logic        cs_asserted;
+  logic [15:0] rx_word;
+  logic        word_ready;
+  logic [15:0] tx_word;
+  logic        tx_load;
+
+  // bootloader to the imem_port access port
+  logic        sram_men;
+  logic        sram_wen;
+  logic        sram_ren;
+  logic [7:0]  sram_addr;
+  logic [15:0] sram_din;
+  logic [15:0] sram_dout;
+
+  // imem_port to the macros
+  logic        mem0_men;
+  logic        mem1_men;
+  logic        mem2_men;
+  logic        mem3_men;
+  logic        mem_wen;
+  logic        mem_ren;
+  logic [5:0]  mem_addr;
+  logic [15:0] mem_din;
+  logic [15:0] mem0_dout;
+  logic [15:0] mem1_dout;
+  logic [15:0] mem2_dout;
+  logic [15:0] mem3_dout;
+
+  spi_slave i_spi_slave (.*);
+
+  bootloader #(
+      .ADDR_WIDTH(8)
+  ) i_bootloader (.*);
+
+  imem_port i_imem_port (
+      .*,
+      .men (sram_men),
+      .wen (sram_wen),
+      .ren (sram_ren),
+      .addr(sram_addr),
+      .din (sram_din),
+      .dout(sram_dout)
+  );
+
+  // IHP single-port 64x16 SRAM, one per state machine. The read is synchronous: A_DOUT changes
+  // after the rising edge of A_CLK that samples A_MEN and A_REN high, and holds its value
+  // otherwise. A_DLY must be tied high per the datasheet
+  RM_IHPSG13_1P_64x16_c2 i_imem0 (
+      .A_CLK (clk),
+      .A_MEN (mem0_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem0_dout)
+  );
+
+  RM_IHPSG13_1P_64x16_c2 i_imem1 (
+      .A_CLK (clk),
+      .A_MEN (mem1_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem1_dout)
+  );
+
+  RM_IHPSG13_1P_64x16_c2 i_imem2 (
+      .A_CLK (clk),
+      .A_MEN (mem2_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem2_dout)
+  );
+
+  RM_IHPSG13_1P_64x16_c2 i_imem3 (
+      .A_CLK (clk),
+      .A_MEN (mem3_men),
+      .A_WEN (mem_wen),
+      .A_REN (mem_ren),
+      .A_ADDR(mem_addr),
+      .A_DIN (mem_din),
+      .A_DLY (1'b1),
+      .A_DOUT(mem3_dout)
+  );
+
+  // Placeholder until the state machines own the other pins. LibreLane aborts the GDS build when
+  // an input pin reaches no logic, so the unused inputs are folded into uo_out[7:1]. Updates
+  // only while ena is high, so ena is connected too
+  logic [6:0] unused_pin_digest_q;
+
+  always_ff @(posedge clk) begin
+    if (!rst_n)   unused_pin_digest_q <= 7'd0;
+    else if (ena) unused_pin_digest_q <= {ui_in[7:3], uio_in[7:6]} ^ {1'b0, uio_in[5:0]};
   end
 
-  // The dedicated outputs expose the digest one clock after its inputs are sampled.
-  assign uo_out  = input_digest;
+  assign uo_out  = {unused_pin_digest_q, miso};
 
-  // The bidirectional bus stays an input until a protocol owns it, so the output enable is held
-  // low and the output data is tied off rather than left floating.
+  // No protocol owns the bidirectional pins yet, so they stay inputs
   assign uio_out = 8'b0;
   assign uio_oe  = 8'b0;
 

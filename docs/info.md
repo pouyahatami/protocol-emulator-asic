@@ -2,14 +2,51 @@
 
 This project will implement a firmware-programmable engine for deterministic pin input/output. The architecture and instruction set are currently under evaluation.
 
-The checked-in design is a Stage-0 placeholder. It carries no protocol logic. On every rising clock edge it samples the two input buses, combines them as `ui_in ^ uio_in`, and presents the result on the dedicated outputs one clock later. The reset is synchronous and active low: while `rst_n` is low the captured value returns to zero on the next rising edge. While `ena` is low the captured value is held rather than updated. The bidirectional bus is an input at all times, because no protocol owns it yet: `uio_oe` is held low and `uio_out` is tied low.
+The checked-in design contains no protocol logic yet. It contains the program loader and the instruction memory. A host microcontroller writes and reads the instruction memory over SPI.
 
-The combining logic is deliberate scaffolding rather than intended behavior. An inert design that tied all outputs low and read none of its inputs was optimised away during synthesis, which left all nineteen input pins unconnected and caused LibreLane's disconnected-pin checker to abort the GDS build. Folding both input buses into one registered value is the cheapest construct that keeps every input pin physically connected and the flow passing. Expect this block to be replaced in full once the Stage-1 datapath and its pin interface are accepted; nothing here should be read as a committed pin assignment.
+The instruction memory is four IHP `RM_IHPSG13_1P_64x16_c2` macros, `i_imem0` to `i_imem3`, one per planned state machine. Each is a single-port static RAM of 64 words of 16 bits with a synchronous read. The loader sees them as one 256-word memory: address bits 7:6 select the macro and bits 5:0 the word in it. The memory contents are not reset, so a word is undefined until it has been written.
+
+### Pins
+
+| Pin | Function |
+|---|---|
+| `ui_in[0]` | SPI SCLK from the host |
+| `ui_in[1]` | SPI chip select from the host, active low |
+| `ui_in[2]` | SPI MOSI from the host |
+| `uo_out[0]` | SPI MISO to the host. Low while chip select is high |
+| `ui_in[7:3]`, `uio_in[7:0]` | Not used yet. Placeholder: folded into `uo_out[7:1]`, see below |
+| `uo_out[7:1]` | Placeholder output, see below |
+| `uio[7:0]` | Inputs. `uio_oe` is held low and `uio_out` is tied low |
+
+The pin assignment of the loader follows ADR-004 in the research repository. In a later version the state machines will also use the loader pins once the program is loaded; that run mode does not exist yet.
+
+### SPI protocol
+
+The interface is SPI mode 0: SCLK idles low, and both sides sample on the rising edge. Words are 16 bits, most significant bit first. SCLK must be at most `clk`/16, with equal high and low times. Chip select must stay high for at least 5 `clk` cycles between transfers, and must rise at least 3 `clk` cycles after the last rising SCLK edge.
+
+Each transfer starts with an opcode word, then an address word. Only the low 8 bits of the address word are used.
+
+| Opcode | Transfer | Effect |
+|---|---|---|
+| `0x0002` | Opcode, address, then any number of data words | Writes the data words to consecutive addresses, starting at the address |
+| `0x0003` | Opcode, address, then one word per word to read | Returns the word at the address while the host sends the first word after the address, then the following words in order. The words the host sends are ignored |
+
+The address increases after each word and wraps from 255 to 0. Raising chip select ends the transfer; a word that is not complete when chip select rises is discarded. An unknown opcode is ignored until chip select rises.
+
+### Placeholder outputs
+
+LibreLane aborts the GDS build when an input pin reaches no logic. Until the state machines use them, the unused inputs are folded into `uo_out[7:1]`: on each rising clock edge with `ena` high, `uo_out[7:1]` takes the value `{ui_in[7:3], uio_in[7:6]} XOR {0, uio_in[5:0]}`. While `ena` is low it holds its value. This is scaffolding, not intended behavior.
+
+### Reset
+
+The reset is synchronous and active low. Reset ends any transfer, drives MISO low and clears `uo_out[7:1]`. It does not change the memory contents.
 
 ## How to test
 
-No functional protocol test is available at this stage. Run the cocotb tests in `test/` with `make test`. They cover reset clearing the outputs, each input bus reaching `uo_out` after one clock, the bidirectional bus staying released, and the captured value holding while `ena` is low.
+Run the cocotb tests in `test/` with `make test`. They play the host over SPI: they write all 256 words, check that each word is stored in the macro its address selects, read all 256 words back, run bursts across each boundary between macros and from word 255 to word 0, and check the reset state and the placeholder outputs.
+
+The modules have their own testbenches in `test/imem_port`, `test/bootloader` and `test/spi_slave`. Run each from its folder with `vsim -do run.do`.
 
 ## External hardware
 
-None is required for the Stage-0 placeholder. Requirements for later protocol demonstrations have not yet been selected.
+A host microcontroller with an SPI controller, such as the RP2350 on the demo board, connected to `ui_in[2:0]` and `uo_out[0]`.
