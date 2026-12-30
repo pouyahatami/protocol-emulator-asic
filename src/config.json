@@ -40,14 +40,16 @@
     "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
   },
 
-  "//": "Macro views come from the PDK. Both instances sit on the bottom row, flipped (FS) so that their pins,",
+  "//": "Macro views come from the PDK. All four instances sit on the bottom row, flipped (FS) so that their pins,",
   "//": "on the macro's bottom edge, face up towards the logic and the tile pins on the top edge.",
   "//": "x = 3.36 + n x 44.96 um puts each macro's power columns under the PDN stripes (FP_PDN_* below).",
   "MACROS": {
     "RM_IHPSG13_1P_64x16_c2": {
       "instances": {
         "i_imem0": { "location": [3.36, 3.78], "orientation": "FS" },
-        "i_imem1": { "location": [273.12, 3.78], "orientation": "FS" }
+        "i_imem1": { "location": [273.12, 3.78], "orientation": "FS" },
+        "i_imem2": { "location": [542.88, 3.78], "orientation": "FS" },
+        "i_imem3": { "location": [812.64, 3.78], "orientation": "FS" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_64x16_c2.gds"],
       "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_64x16_c2.lef"],
@@ -64,7 +66,11 @@
     "i_imem0 VPWR VGND VDD! VSS!",
     "i_imem0 VPWR VGND VDDARRAY! VSS!",
     "i_imem1 VPWR VGND VDD! VSS!",
-    "i_imem1 VPWR VGND VDDARRAY! VSS!"
+    "i_imem1 VPWR VGND VDDARRAY! VSS!",
+    "i_imem2 VPWR VGND VDD! VSS!",
+    "i_imem2 VPWR VGND VDDARRAY! VSS!",
+    "i_imem3 VPWR VGND VDD! VSS!",
+    "i_imem3 VPWR VGND VDDARRAY! VSS!"
   ],
 
   "//": "pdn_cfg.tcl is the LibreLane PDN script without the per-macro grid; ExtendPowerStripes powers the macros.",

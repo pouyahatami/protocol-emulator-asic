@@ -2,28 +2,51 @@
 
 This project will implement a firmware-programmable engine for deterministic pin input/output. The architecture and instruction set are currently under evaluation.
 
-The checked-in design contains no protocol logic. It instantiates the two instruction memories, `i_imem0` and `i_imem1`, and exposes them through a temporary pin-level access port. Each memory is one IHP `RM_IHPSG13_1P_64x16_c2` macro: a single-port static RAM of 64 words of 16 bits with a synchronous read. The memory contents are not reset, so a word is undefined until it has been written.
+The checked-in design contains no protocol logic yet. It contains the program loader and the instruction memory. A host microcontroller writes and reads the instruction memory over SPI.
 
-One access is sampled on every rising clock edge while `ena` and `rst_n` are both high:
+The instruction memory is four IHP `RM_IHPSG13_1P_64x16_c2` macros, `i_imem0` to `i_imem3`, one per planned state machine. Each is a single-port static RAM of 64 words of 16 bits with a synchronous read. The loader sees them as one 256-word memory: address bits 7:6 select the macro and bits 5:0 the word in it. The memory contents are not reset, so a word is undefined until it has been written.
+
+### Pins
 
 | Pin | Function |
 |---|---|
-| `ui_in[5:0]` | Word address. |
-| `ui_in[6]` | Memory select: 0 addresses `i_imem0`, 1 addresses `i_imem1`. |
-| `ui_in[7]` | Access type: 1 writes a word, 0 reads a word. |
-| `uio_in[7:0]` | Write access: upper byte of the word. Read access: bit 0 selects the byte presented on `uo_out` (0 lower, 1 upper). |
-| `uo_out[7:0]` | Selected byte of the word read at the preceding rising clock edge. |
+| `ui_in[0]` | SPI SCLK from the host |
+| `ui_in[1]` | SPI chip select from the host, active low |
+| `ui_in[2]` | SPI MOSI from the host |
+| `uo_out[0]` | SPI MISO to the host. Low while chip select is high |
+| `ui_in[7:3]`, `uio_in[7:0]` | Not used yet. Placeholder: folded into `uo_out[7:1]`, see below |
+| `uo_out[7:1]` | Placeholder output, see below |
+| `uio[7:0]` | Inputs. `uio_oe` is held low and `uio_out` is tied low |
 
-A word is written in two clocks. The lower byte is the value `uio_in` carried at the rising clock edge before the write access, and the upper byte is the value it carries at the edge that samples the write access. Read data appears on `uo_out` after the rising clock edge that samples the read access, and `uo_out` is zero after an edge that sampled a write access.
+The pin assignment of the loader follows ADR-004 in the research repository. In a later version the state machines will also use the loader pins once the program is loaded; that run mode does not exist yet.
 
-The reset is synchronous and active low. While `rst_n` is low no access reaches either memory and `uo_out` returns to zero on the next rising clock edge. While `ena` is low no access reaches either memory and `uo_out` holds its value. The bidirectional bus is an input at all times, because no protocol owns it yet: `uio_oe` is held low and `uio_out` is tied low.
+### SPI protocol
 
-The access port is deliberate scaffolding rather than intended behavior. Synthesis removes a memory whose outputs reach no pin, and LibreLane's disconnected-pin checker aborts the GDS build when an input pin is unconnected, so the port connects every input pin and both memory outputs with the least logic. Expect it to be replaced in full once the Stage-1 host interface is accepted; nothing here should be read as a committed pin assignment.
+The interface is SPI mode 0: SCLK idles low, and both sides sample on the rising edge. Words are 16 bits, most significant bit first. SCLK must be at most `clk`/16, with equal high and low times. Chip select must stay high for at least 5 `clk` cycles between transfers, and must rise at least 3 `clk` cycles after the last rising SCLK edge.
+
+Each transfer starts with an opcode word, then an address word. Only the low 8 bits of the address word are used.
+
+| Opcode | Transfer | Effect |
+|---|---|---|
+| `0x0002` | Opcode, address, then any number of data words | Writes the data words to consecutive addresses, starting at the address |
+| `0x0003` | Opcode, address, then one word per word to read | Returns the word at the address while the host sends the first word after the address, then the following words in order. The words the host sends are ignored |
+
+The address increases after each word and wraps from 255 to 0. Raising chip select ends the transfer; a word that is not complete when chip select rises is discarded. An unknown opcode is ignored until chip select rises.
+
+### Placeholder outputs
+
+LibreLane aborts the GDS build when an input pin reaches no logic. Until the state machines use them, the unused inputs are folded into `uo_out[7:1]`: on each rising clock edge with `ena` high, `uo_out[7:1]` takes the value `{ui_in[7:3], uio_in[7:6]} XOR {0, uio_in[5:0]}`. While `ena` is low it holds its value. This is scaffolding, not intended behavior.
+
+### Reset
+
+The reset is synchronous and active low. Reset ends any transfer, drives MISO low and clears `uo_out[7:1]`. It does not change the memory contents.
 
 ## How to test
 
-No functional protocol test is available at this stage. Run the cocotb tests in `test/` with `make test`. They cover reset clearing the outputs, every word of both memories reading back the value written to it, a write access presenting zero, the bidirectional bus staying released, and a deselected design holding its outputs and leaving both memories unwritten.
+Run the cocotb tests in `test/` with `make test`. They play the host over SPI: they write all 256 words, check that each word is stored in the macro its address selects, read all 256 words back, run bursts across each boundary between macros and from word 255 to word 0, and check the reset state and the placeholder outputs.
+
+The modules have their own testbenches in `test/imem_port`, `test/bootloader` and `test/spi_slave`. Run each from its folder with `vsim -do run.do`.
 
 ## External hardware
 
-None is required for the memory access port. Requirements for later protocol demonstrations have not yet been selected.
+A host microcontroller with an SPI controller, such as the RP2350 on the demo board, connected to `ui_in[2:0]` and `uo_out[0]`.
