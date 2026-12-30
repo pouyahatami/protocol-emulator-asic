@@ -17,7 +17,7 @@ The testbench wires the bootloader to `host_regs`, and to `imem_port` with four 
 
 ```
  testbench (acts as SPI slave)
-   | cs_asserted, word_ready, rx_word                 ^ tx_word, tx_load
+   | cs_n_sync, word_ready, rx_word                   ^ tx_word, tx_load
    v                                                  |
  bootloader_instance
    | men, wen, ren, addr[7:0], din                    ^ dout
@@ -49,7 +49,7 @@ The testbench wires the bootloader to `host_regs`, and to `imem_port` with four 
 | `write_burst` | Sends `OPCODE_WRITE`, the address, then the data words; updates `expected_mem` and checks that each data word caused one SRAM write |
 | `read_burst` | Sends `OPCODE_READ`, the address, then one dummy word per word read; the monitor checks each received word |
 
-Tests that need a non-standard transfer, such as an unknown opcode, drive `cs_asserted` and call `send_word` directly.
+Tests that need a non-standard transfer, such as an unknown opcode, drive `cs_n_sync` and call `send_word` directly.
 
 Bursts wrap at the end of the 256-word memory, for example addresses 254, 255, 0, 1. The testbench models this with `% DEPTH` wherever it computes an address.
 
@@ -123,7 +123,7 @@ Candidate properties, to be written as assertions on `bootloader` once a formal 
 | `sram_wen -> (state_q == WRITE_DATA && word_valid)` | Writes happen only for a valid data word in a write burst |
 | `sram_ren -> state_q inside {READ_ADDRESS, READ_FIRST, READ_STREAM}` | Reads happen only in a read burst |
 | `tx_load -> state_q inside {READ_FIRST, READ_STREAM}` | The slave is loaded only in a read burst |
-| `!cs_asserted -> !sram_wen` | No write after chip select is deasserted |
+| `cs_n_sync -> !sram_wen` | No write after chip select is deasserted |
 
 ## Questions
 

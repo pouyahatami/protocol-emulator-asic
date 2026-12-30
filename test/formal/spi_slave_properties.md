@@ -21,9 +21,9 @@ own copies of the signals the properties need.
 
 | Signal | Definition |
 |---|---|
-| `f_sclk_rise` | The `sclk` pin through two flip-flops, compared with its value one cycle earlier, and gated by `cs_asserted`. It matches `dut.sclk_rise` on every cycle after the first clock edge. |
-| `f_edges_q` | `f_sclk_rise` pulses since `cs_asserted` was last 0 or since the last `word_ready`. Cleared by reset and while `cs_asserted = 0`. |
-| `f_partial_q` | Set when `cs_asserted = 0` while `f_edges_q` is between 1 and 15, meaning a word was cut short. Cleared only by reset. |
+| `f_sclk_rise` | The `sclk` pin through two flip-flops, compared with its value one cycle earlier, and gated by `cs_n_sync = 0`. It matches `dut.sclk_rise` on every cycle after the first clock edge. |
+| `f_edges_q` | `f_sclk_rise` pulses since `cs_n_sync` was last 1 or since the last `word_ready`. Cleared by reset and while `cs_n_sync = 1`. |
+| `f_partial_q` | Set when `cs_n_sync = 1` while `f_edges_q` is between 1 and 15, meaning a word was cut short. Cleared only by reset. |
 
 ## Properties
 
@@ -32,7 +32,7 @@ Each property applies after the first clock edge.
 | ID | Condition | Required result | Source |
 |---|---|---|---|
 | P1 | `word_ready` | `f_edges_q == 16`. | `bit_cnt_q` comment: a partial word is discarded when chip select is deasserted |
-| P2 | `cs_asserted = 0` on the previous cycle | `miso == 0`. | `tx_shift_q` comment: outside a transfer, `miso` idles at 0 |
+| P2 | `cs_n_sync = 1` on the previous cycle | `miso == 0`. | `tx_shift_q` comment: outside a transfer, `miso` idles at 0 |
 
 P1 states that a word completes only after 16 rising edges counted from a clean start. Edges
 counted before chip select was deasserted are cleared from `f_edges_q`, so a partial word
@@ -40,7 +40,7 @@ followed by fewer than 16 new edges fails P1. The count also restarts after each
 P1 checks every word in a transfer, not only the first.
 
 P2 uses the previous cycle because `tx_shift_q` is a register. On the first cycle with
-`cs_asserted = 0`, `miso` still shows the old register value, and it reads 0 one cycle later.
+`cs_n_sync = 1`, `miso` still shows the old register value, and it reads 0 one cycle later.
 
 ## Cover statements
 
@@ -70,8 +70,8 @@ described in `how-to-verify.md` on the `add-formal-verification` branch:
 
 | Change to the copy | Result |
 |---|---|
-| Remove the `!cs_asserted` clear of `bit_cnt_q` | P1 fails at step 34. |
-| Remove the `!cs_asserted` clear of `tx_shift_q` | P2 fails at step 3. |
+| Remove the `cs_n_sync` clear of `bit_cnt_q` | P1 fails at step 34. |
+| Remove the `cs_n_sync` clear of `tx_shift_q` | P2 fails at step 3. |
 
 ## Planned properties
 
@@ -80,7 +80,7 @@ described in `how-to-verify.md` on the `add-formal-verification` branch:
 | P3 | `f_edges_q == 16` implies `word_ready`: no word is missed. | The converse of P1. |
 | P4 | `rx_word` equals the last 16 `mosi` bits sampled on rising edges, MSB first. | Needs a wrapper copy of the `mosi` synchronizer and a 16-bit shift register. |
 | P5 | After `tx_load`, `miso` gives `tx_word` MSB first on falling edges 1 to 15. | Includes the rule that the 16th falling edge does not shift. |
-| P6 | `!cs_asserted` on the previous cycle implies `bit_cnt_q == 0`. | Reads an internal register, so it needs a way to reach it from the harness. P1 checks its effect at the ports. |
+| P6 | `cs_n_sync` on the previous cycle implies `bit_cnt_q == 0`. | Reads an internal register, so it needs a way to reach it from the harness. P1 checks its effect at the ports. |
 
 ## Running the job
 

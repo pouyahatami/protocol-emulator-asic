@@ -8,7 +8,10 @@
 
 // Two-flip-flop synchronizer that brings one asynchronous bit into the clk domain with two
 // edges of latency. Use it for a single bit only, never for a multi-bit bus
-module sync_2ff (
+module sync_2ff #(
+    // Level of sync_o during reset. Set it to the inactive level of the input
+    parameter logic RESET_VALUE = 1'b0
+) (
     input  logic clk,
     input  logic rst_n,    // Synchronous, active-low reset
     input  logic async_i,  // Single-bit asynchronous input
@@ -21,8 +24,8 @@ module sync_2ff (
 
   always_ff @(posedge clk) begin
     if (!rst_n) begin
-      stage1_q <= 1'b0;
-      stage2_q <= 1'b0;
+      stage1_q <= RESET_VALUE;
+      stage2_q <= RESET_VALUE;
     end else begin
       stage1_q <= async_i;
       stage2_q <= stage1_q;

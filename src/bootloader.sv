@@ -16,7 +16,7 @@ module bootloader #(
     input  logic              rst_n,       
 
     // SPI slave interface
-    input  logic              cs_asserted,  
+    input  logic              cs_n_sync,
     input  logic              word_ready,   
     input  logic [15:0]       rx_word,      
     output logic [15:0]       tx_word,     
@@ -72,7 +72,7 @@ module bootloader #(
 
   // Words received after chip select deasserts are discarded and never reach the SRAM
   logic word_valid;
-  assign word_valid = cs_asserted & word_ready;
+  assign word_valid = !cs_n_sync & word_ready;
 
   always_ff @(posedge clk) begin
     if (!rst_n) begin
@@ -101,7 +101,7 @@ module bootloader #(
 
     case (state_q)
       IDLE: begin
-        if (cs_asserted) state_d = DECODE;
+        if (!cs_n_sync) state_d = DECODE;
       end
 
       DECODE: begin
@@ -153,7 +153,7 @@ module bootloader #(
       // sram_dout holds the first word in this cycle. Hand it to the slave and prefetch the
       // next word; the slave samples tx_word before the SRAM output changes
       READ_FIRST: begin
-        if (cs_asserted) begin
+        if (!cs_n_sync) begin
           tx_load  = 1'b1;
           sram_men = 1'b1;
           sram_ren = 1'b1;
@@ -184,7 +184,7 @@ module bootloader #(
       // Register reads do not prefetch, because fetching a FIFO word that the host never reads
       // would lose a byte
       REG_READ_LOAD: begin
-        if (cs_asserted) begin
+        if (!cs_n_sync) begin
           tx_load  = 1'b1;
           reg_load = 1'b1;
         end
@@ -207,7 +207,7 @@ module bootloader #(
     endcase
 
     // Deasserting chip select ends any transfer, whatever the current state
-    if (!cs_asserted) state_d = IDLE;
+    if (cs_n_sync) state_d = IDLE;
   end
 
   assign sram_din  = rx_word;

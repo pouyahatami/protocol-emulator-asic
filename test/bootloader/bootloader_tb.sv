@@ -31,7 +31,7 @@ module bootloader_tb;
   // SPI slave interface
   logic        clk;
   logic        rst_n;
-  logic        cs_asserted;
+  logic        cs_n_sync;
   logic        word_ready;
   logic [15:0] rx_word;
   logic [15:0] tx_word;
@@ -77,7 +77,7 @@ module bootloader_tb;
   ) bootloader_instance (
       .clk        (clk),
       .rst_n      (rst_n),
-      .cs_asserted(cs_asserted),
+      .cs_n_sync(cs_n_sync),
       .word_ready (word_ready),
       .rx_word    (rx_word),
       .tx_word    (tx_word),
@@ -244,7 +244,7 @@ module bootloader_tb;
   task automatic reset();
     monitor_en  = 1'b0;
     rst_n       = 1'b0;
-    cs_asserted = 1'b0;
+    cs_n_sync = 1'b1;
     word_ready  = 1'b0;
     rx_word     = '0;
     rxf_push    = '0;
@@ -275,7 +275,7 @@ module bootloader_tb;
     int prev_write_count = write_count;
     int expected_writes  = data.size();
     int actual_writes;
-    cs_asserted = 1'b1;
+    cs_n_sync = 1'b0;
     @(negedge clk);
     send_word(OPCODE_WRITE);
     send_word(16'(addr));
@@ -284,7 +284,7 @@ module bootloader_tb;
       // updated golden reference 
       expected_mem[(addr + i) % DEPTH] = data[i];
     end
-    cs_asserted = 1'b0;
+    cs_n_sync = 1'b1;
 
     repeat (2) @(negedge clk);
     actual_writes = write_count - prev_write_count;
@@ -297,13 +297,13 @@ module bootloader_tb;
     read_addr  = addr;
     reads_left = BurstLen;
     tx_count   = 0;
-    cs_asserted = 1'b1;
+    cs_n_sync = 1'b0;
     @(negedge clk);
     send_word(OPCODE_READ);
     send_word(16'(addr));
     // SPI is full duplex, so the host only receives a word while it sends one
     repeat (BurstLen) send_word(16'h0000);
-    cs_asserted = 1'b0;
+    cs_n_sync = 1'b1;
     repeat (2) @(negedge clk);
     if (reads_left != 0) fail($sformatf("%0d read words never arrived", reads_left));
     // The bootloader always loads one word ahead, so the last load is never sent back to the host
@@ -361,7 +361,7 @@ module bootloader_tb;
     $display("[%0t] test_unknown_opcode_is_ignored", $time);
     reset();
 
-    cs_asserted = 1'b1;
+    cs_n_sync = 1'b0;
     @(negedge clk);
     // Unknown opcode 
     send_word(16'h1234);
@@ -371,7 +371,7 @@ module bootloader_tb;
     send_word(16'h0000);
     // Word 
     send_word(16'hDEAD);
-    cs_asserted = 1'b0;
+    cs_n_sync = 1'b1;
     repeat (2) @(negedge clk);
     if (write_count != 0) fail("SRAM written during an unknown command");
     if (tx_count != 0) fail("tx_load pulsed during an unknown command");
@@ -389,22 +389,22 @@ module bootloader_tb;
 
     // The host stops after the address. The next transfer must start from a new opcode, not
     // continue the old burst
-    cs_asserted = 1'b1;
+    cs_n_sync = 1'b0;
     @(negedge clk);
     send_word(OPCODE_WRITE);
     send_word(16'h0008);
-    cs_asserted = 1'b0;
+    cs_n_sync = 1'b1;
     repeat (2) @(negedge clk);
     write_burst(9, {16'hA5A5});
     read_burst(9, 1);
 
     // A word that arrives while chip select is deasserted never reaches the SRAM
     prev_write_count = write_count;
-    cs_asserted = 1'b1;
+    cs_n_sync = 1'b0;
     @(negedge clk);
     send_word(OPCODE_WRITE);
     send_word(16'h0020);
-    cs_asserted = 1'b0;
+    cs_n_sync = 1'b1;
     send_word(16'h5555);
     @(negedge clk);
     if (write_count != prev_write_count) fail("word written after chip select was deasserted");
@@ -412,12 +412,12 @@ module bootloader_tb;
 
   // Sends a register write burst. address is the full 16-bit address word
   task automatic reg_write(input logic [15:0] address, input logic [15:0] data[$]);
-    cs_asserted = 1'b1;
+    cs_n_sync = 1'b0;
     @(negedge clk);
     send_word(OPCODE_WRITE);
     send_word(address);
     foreach (data[i]) send_word(data[i]);
-    cs_asserted = 1'b0;
+    cs_n_sync = 1'b1;
     repeat (2) @(negedge clk);
   endtask
 
@@ -425,12 +425,12 @@ module bootloader_tb;
   task automatic reg_read(input string test_name, input logic [15:0] address,
                           input logic [15:0] expected[$]);
     received_words.delete();
-    cs_asserted = 1'b1;
+    cs_n_sync = 1'b0;
     @(negedge clk);
     send_word(OPCODE_READ);
     send_word(address);
     repeat (expected.size()) send_word(16'h0000);
-    cs_asserted = 1'b0;
+    cs_n_sync = 1'b1;
     repeat (2) @(negedge clk);
     // The load after the last word is never sent to the host
     if (received_words.size() != expected.size() + 1)
@@ -485,12 +485,12 @@ module bootloader_tb;
       sram_access_count = 0;
       reg_write(reserved_addresses[i], {16'h000F, 16'h000F});
       received_words.delete();
-      cs_asserted = 1'b1;
+      cs_n_sync = 1'b0;
       @(negedge clk);
       send_word(OPCODE_READ);
       send_word(reserved_addresses[i]);
       repeat (2) send_word(16'h0000);
-      cs_asserted = 1'b0;
+      cs_n_sync = 1'b1;
       repeat (2) @(negedge clk);
       if (received_words.size() != 0)
         fail($sformatf("read of %h loaded a word", reserved_addresses[i]));
@@ -519,14 +519,14 @@ module bootloader_tb;
     reg_read("remaining RX bytes, then empty", 16'h0139, {16'h80A2, 16'h80A3, 16'h0000, 16'h0000});
 
     // A byte that arrives while the host receives an empty word must stay in the FIFO
-    cs_asserted = 1'b1;
+    cs_n_sync = 1'b0;
     @(negedge clk);
     send_word(OPCODE_READ);
     send_word(16'h0139);
     push_received_byte(2, 8'hA4);
     repeat (4) @(negedge clk);
     send_word(16'h0000);
-    cs_asserted = 1'b0;
+    cs_n_sync = 1'b1;
     repeat (2) @(negedge clk);
     reg_read("byte that arrived during an empty word", 16'h0139, {16'h80A4});
   endtask
@@ -539,12 +539,12 @@ module bootloader_tb;
     push_received_byte(0, 8'hB1);
     push_received_byte(0, 8'hB2);
     for (int words_received = 0; words_received < 2; words_received++) begin
-      cs_asserted = 1'b1;
+      cs_n_sync = 1'b0;
       @(negedge clk);
       send_word(OPCODE_READ);
       send_word(16'h0119);
       repeat (words_received) send_word(16'h0000);
-      cs_asserted = 1'b0;
+      cs_n_sync = 1'b1;
       // The partial word never completes, and a late word_ready must not remove the byte
       send_word(16'h0000);
       repeat (2) @(negedge clk);
@@ -553,14 +553,14 @@ module bootloader_tb;
 
     // Chip select deasserts in the one cycle that loads the word
     received_words.delete();
-    cs_asserted = 1'b1;
+    cs_n_sync = 1'b0;
     @(negedge clk);
     send_word(OPCODE_READ);
     rx_word    = 16'h0119;
     word_ready = 1'b1;
     @(negedge clk);
     word_ready  = 1'b0;
-    cs_asserted = 1'b0;
+    cs_n_sync = 1'b1;
     repeat (2) @(negedge clk);
     if (received_words.size() != 0) fail("a word was loaded after chip select was deasserted");
   endtask
@@ -569,17 +569,17 @@ module bootloader_tb;
   task automatic test_register_burst_interrupted();
     $display("[%0t] test_register_burst_interrupted", $time);
     reset();
-    cs_asserted = 1'b1;
+    cs_n_sync = 1'b0;
     @(negedge clk);
     send_word(OPCODE_WRITE);
     send_word(16'h0110);
     send_word(16'h2222);
-    cs_asserted = 1'b0;
+    cs_n_sync = 1'b1;
     send_word(16'h3333);
     reg_read("late word is not written", 16'h0110, {16'h2222, 16'h1F00});
 
     for (int is_read = 0; is_read < 2; is_read++) begin
-      cs_asserted = 1'b1;
+      cs_n_sync = 1'b0;
       @(negedge clk);
       send_word(is_read ? OPCODE_READ : OPCODE_WRITE);
       send_word(16'h0110);
@@ -591,7 +591,7 @@ module bootloader_tb;
       @(negedge clk);
       send_word(16'h5555);
       send_word(16'h5555);
-      cs_asserted = 1'b0;
+      cs_n_sync = 1'b1;
       repeat (2) @(negedge clk);
       // After a missed reset the late words would go to address 0x0100
       reg_read("CTRL after reset during a burst", 16'h0100, {16'h0000});

@@ -16,6 +16,8 @@ CS_SETUP_CYCLES = 4
 CS_HOLD_CYCLES = 4
 # Chip select stays high at least this long between transfers
 CS_GAP_CYCLES = 8
+# Two synchronizer flip-flops, then the registers they reset
+RESET_LATENCY_CYCLES = 3
 
 OPCODE_WRITE = 0x0002
 OPCODE_READ = 0x0003
@@ -115,7 +117,10 @@ class SpiHost:
 
 
 async def reset(dut):
-    """Holds rst_n low for two clock edges with every input idle and ena high."""
+    """Holds rst_n low for two clock edges with every input idle and ena high.
+
+    Returns once the chip has left reset, three clock edges after the release.
+    """
     dut.ena.value = 1
     dut.ui_in.value = 1 << CS_N_BIT
     dut.uio_in.value = 0
@@ -123,7 +128,8 @@ async def reset(dut):
     await ClockCycles(dut.clk, 2)
     await FallingEdge(dut.clk)
     dut.rst_n.value = 1
-    await FallingEdge(dut.clk)
+    for _ in range(RESET_LATENCY_CYCLES):
+        await FallingEdge(dut.clk)
 
 
 def macro_word(dut, address):
@@ -142,6 +148,28 @@ async def test_reset_state(dut):
     assert int(dut.uo_out.value) == 0, "uo_out must be zero after reset"
     assert int(dut.uio_oe.value) == 0, "the bidirectional pins must stay inputs"
     assert int(dut.uio_out.value) == 0, "the bidirectional output data must stay low"
+
+
+@cocotb.test()
+async def test_reset_passes_through_the_synchronizer(dut):
+    """A change of rst_n reaches the registers on the third clock edge, in both directions."""
+    start_clock(dut)
+    await reset(dut)
+    # ui_in[7:3] drives uo_out[7:3] through the placeholder register, so a reset is visible there
+    dut.ui_in.value = 0xF8 | (1 << CS_N_BIT)
+    await ClockCycles(dut.clk, 2)
+    await FallingEdge(dut.clk)
+    assert int(dut.uo_out.value) == 0xF8, "the placeholder register must run before the reset"
+
+    for level, before, after in ((0, 0xF8, 0x00), (1, 0x00, 0xF8)):
+        dut.rst_n.value = level
+        for edge in range(1, RESET_LATENCY_CYCLES + 1):
+            await FallingEdge(dut.clk)
+            expected = after if edge == RESET_LATENCY_CYCLES else before
+            assert int(dut.uo_out.value) == expected, (
+                f"rst_n={level}, clock edge {edge}: uo_out={int(dut.uo_out.value):#04x}, "
+                f"expected {expected:#04x}"
+            )
 
 
 @cocotb.test()

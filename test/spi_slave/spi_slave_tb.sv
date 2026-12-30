@@ -36,7 +36,7 @@ module spi_slave_tb;
   logic        cs_n;
   logic        mosi;
   logic        miso;
-  logic        cs_asserted;
+  logic        cs_n_sync;
   logic [15:0] rx_word;
   logic        word_ready;
   logic [15:0] tx_word;
@@ -223,13 +223,13 @@ module spi_slave_tb;
     since_fall++;
     since_cs_rise++;
     if (monitor_en) begin
-      if ((^{cs_asserted, word_ready, rx_word}) === 1'bx)
-        fail("cs_asserted, word_ready or rx_word is X");
+      if ((^{cs_n_sync, word_ready, rx_word}) === 1'bx)
+        fail("cs_n_sync, word_ready or rx_word is X");
 
       if (word_ready) begin
         if (word_ready_prev) fail("word_ready high for more than one cycle");
         // Every word the slave reports must reach the bootloader as a valid word
-        if (!cs_asserted) fail("word_ready pulsed while cs_asserted is low");
+        if (cs_n_sync) fail("word_ready pulsed while cs_n_sync is high");
         if (rx_count < FRAME_MAX) rx_log[rx_count] = rx_word;
         rx_count++;
       end
@@ -589,7 +589,7 @@ module spi_slave_tb;
     fork
       burst(1);
       begin
-        do @(negedge clk); while (!cs_asserted);
+        do @(negedge clk); while (cs_n_sync);
         tb_tx_word = w_first;
         tb_tx_load = 1'b1;
         @(negedge clk);
@@ -621,7 +621,7 @@ module spi_slave_tb;
     fork
       burst(2);
       begin
-        do @(negedge clk); while (!cs_asserted);
+        do @(negedge clk); while (cs_n_sync);
         tb_tx_word = w_first;
         tb_tx_load = 1'b1;
         @(negedge clk);

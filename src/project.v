@@ -28,8 +28,18 @@ module tt_um_pouyahatami_protocol_emulator (
   assign cs_n = ui_in[1];
   assign mosi = ui_in[2];
 
+  // rst_n can be released at any point in the clk period, so no register uses the pin directly
+  logic rst_n_sync;
+
+  sync_2ff i_sync_rst_n (
+      .clk    (clk),
+      .rst_n  (1'b1),
+      .async_i(rst_n),
+      .sync_o (rst_n_sync)
+  );
+
   // spi_slave to bootloader
-  logic        cs_asserted;
+  logic        cs_n_sync;
   logic [15:0] rx_word;
   logic        word_ready;
   logic [15:0] tx_word;
@@ -66,15 +76,23 @@ module tt_um_pouyahatami_protocol_emulator (
   logic [15:0] mem2_dout;
   logic [15:0] mem3_dout;
 
-  spi_slave i_spi_slave (.*);
+  // .* would connect the rst_n pin, so every instance names rst_n_sync
+  spi_slave i_spi_slave (
+      .*,
+      .rst_n(rst_n_sync)
+  );
 
   bootloader #(
       .ADDR_WIDTH(8)
-  ) i_bootloader (.*);
+  ) i_bootloader (
+      .*,
+      .rst_n(rst_n_sync)
+  );
 
   // The state machines do not exist yet, so their side of the registers and FIFOs is idle
   host_regs i_host_regs (
       .*,
+      .rst_n             (rst_n_sync),
       .sm_enable         (),
       .sm_rst_n          (),
       .sm_clkdiv         (),
@@ -101,12 +119,13 @@ module tt_um_pouyahatami_protocol_emulator (
 
   imem_port i_imem_port (
       .*,
-      .men (sram_men),
-      .wen (sram_wen),
-      .ren (sram_ren),
-      .addr(sram_addr),
-      .din (sram_din),
-      .dout(sram_dout)
+      .rst_n(rst_n_sync),
+      .men  (sram_men),
+      .wen  (sram_wen),
+      .ren  (sram_ren),
+      .addr (sram_addr),
+      .din  (sram_din),
+      .dout (sram_dout)
   );
 
   // IHP single-port 64x16 SRAM, one per state machine. The read is synchronous: A_DOUT changes
@@ -162,8 +181,8 @@ module tt_um_pouyahatami_protocol_emulator (
   logic [6:0] unused_pin_digest_q;
 
   always_ff @(posedge clk) begin
-    if (!rst_n)   unused_pin_digest_q <= 7'd0;
-    else if (ena) unused_pin_digest_q <= {ui_in[7:3], uio_in[7:6]} ^ {1'b0, uio_in[5:0]};
+    if (!rst_n_sync) unused_pin_digest_q <= 7'd0;
+    else if (ena)    unused_pin_digest_q <= {ui_in[7:3], uio_in[7:6]} ^ {1'b0, uio_in[5:0]};
   end
 
   assign uo_out  = {unused_pin_digest_q, miso};
