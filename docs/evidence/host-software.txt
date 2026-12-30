@@ -1,0 +1,15 @@
+Commit:  e0ef3a7784f69be6d44d6e1645373ec1b1a7e023 (branch decoder-verified-uart-spi, PR #15)
+Date:    2026-12-28 (UTC)
+Command: make test-host. From CI job https://github.com/pouyahatami/protocol-emulator-asic/actions/runs/52406937928
+Tool:    Icarus Verilog 12.0, cocotb 2.0.1, pytest 8.4.2
+Note:    summary only; the 8 skipped tests need pioasm, which CI does not install
+
+======================== 146 passed, 8 skipped in 0.52s ========================
+
+TEST                                                 STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+test_memory.test_length_one_bursts                    PASS      132286.38           1.10     120339.38
+test_memory.test_programs_across_macro_boundaries     PASS      364343.76           3.03     120124.56
+test_memory.test_full_memory_pattern                  PASS     2202470.23          17.82     123626.11
+test_memory.test_random_words_and_wrap_at_slow_sclk   PASS     1001151.62           7.42     134978.28
+test_memory.test_miso_timing_margin                   PASS       69222.23           0.60     114736.44
+TESTS=5 PASS=5 FAIL=0 SKIP=0                                   3769474.22          29.98     125752.97

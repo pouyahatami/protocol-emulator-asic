@@ -1,20 +1,22 @@
 # Instruction set
 
-> **Status: not on `main`.** This document describes the state machine on branch
-> [`pio-sm-rx`](https://github.com/pouyahatami/protocol-emulator-asic/tree/7fafd098c59895d5de0a4c4bcd4216690bb7beb7)
-> at commit `7fafd09`. It passes its own simulations, but it is not merged and not connected to the
-> chip, so the chip cannot run these programs yet.
+> [!NOTE]
+> **This design is not on `main` yet.** It is in open pull requests
+> [#10](https://github.com/pouyahatami/protocol-emulator-asic/pull/10),
+> [#11](https://github.com/pouyahatami/protocol-emulator-asic/pull/11),
+> [#12](https://github.com/pouyahatami/protocol-emulator-asic/pull/12),
+> [#13](https://github.com/pouyahatami/protocol-emulator-asic/pull/13) and
+> [#15](https://github.com/pouyahatami/protocol-emulator-asic/pull/15), and is described at commit
+> [`e0ef3a7`](https://github.com/pouyahatami/protocol-emulator-asic/commit/e0ef3a7784f69be6d44d6e1645373ec1b1a7e023).
 
-A state machine is a small processor that controls pins. It has seven instructions, and each one takes
-a fixed, configurable time. The encoding follows the programmable I/O (PIO) block of the RP2040
-microcontroller.
+A state machine is a small processor that controls pins. The chip has four. Each one has seven
+instructions, and every instruction takes a known time. The encoding follows the programmable I/O (PIO)
+block of the RP2040 microcontroller.
 
-This document follows the RTL:
-[`pio_sm_decode.sv`](https://github.com/pouyahatami/protocol-emulator-asic/blob/7fafd098c59895d5de0a4c4bcd4216690bb7beb7/src/pio/pio_sm_decode.sv)
-for the encodings, and
-[`pio_sm_ctrl.sv`](https://github.com/pouyahatami/protocol-emulator-asic/blob/7fafd098c59895d5de0a4c4bcd4216690bb7beb7/src/pio/pio_sm_ctrl.sv)
-for the timing. The detailed specification is
-[`control-fsm.md`](https://github.com/pouyahatami/protocol-emulator-asic/blob/7fafd098c59895d5de0a4c4bcd4216690bb7beb7/docs/spec/control-fsm.md).
+This document follows the RTL: [`pio_sm_decode.sv`](../src/pio/pio_sm_decode.sv) for the encodings,
+[`pio_sm_ctrl.sv`](../src/pio/pio_sm_ctrl.sv) for the timing and [`sm_slot.sv`](../src/sm_slot.sv) for
+the instruction fetch. The detailed specifications are [control-fsm.md](spec/control-fsm.md) and
+[pin-interface.md](spec/pin-interface.md).
 
 ## Instructions
 
@@ -40,14 +42,28 @@ Any instruction can also change the [side-set](#side-set-and-delay) pins and add
 | OSR | 8 bits | 0 | Output shift register. Holds the byte being sent |
 | ISR | 8 bits | 0 | Input shift register. Collects the byte being received |
 | TX FIFO, RX FIFO | 4 bytes each | Empty | Bytes from the host, and bytes to the host |
-| Output pins | 24 | All 1 | Pins 0 to 23. The mapping to chip pins is not defined yet |
-| Input pins | 24 | | Synchronized to `clk`, so a value is 2 clocks old |
 
-- A program starts at address 0. The 5-bit PC reaches only the first 32 of the 64 words in the state
-  machine's memory.
+- A program starts at address 0 and has at most 32 words. The 5-bit PC cannot reach the other 32 words
+  of the state machine's memory.
 - The program repeats without a jump: after the instruction at `WRAP` top, the PC goes to `WRAP`
   bottom. A taken jump has priority.
-- Pin numbers count modulo 32. Pins 24 to 31 do not exist: they read 0, and writes to them are ignored.
+
+### Pins
+
+| State machine pin | Chip pin | Use |
+|---|---|---|
+| 0 to 2 | `ui_in[2:0]` | Read only. The host's SPI signals |
+| 3 to 7 | `ui_in[7:3]` | Input |
+| 8 | `uo_out[0]` | Read only. The host's MISO |
+| 9 to 15 | `uo_out[7:1]` | Output, 1 after reset. A program can also read these pins |
+| 16 to 23 | `uio[7:0]` | Input only, because no instruction controls the direction yet |
+| 24 to 31 | None | Reads 0 |
+
+- A write to a pin that is not an output has no effect. Pin numbers count modulo 32.
+- An input level is 2 clocks old when a program sees it.
+- When two state machines drive one pin, a 0 wins.
+
+The pin numbers and the shared-pin rule are [provisional](architecture.md#provisional-choices).
 
 ## Instruction word
 
@@ -82,17 +98,20 @@ and the `SIDESET` register sets how they are divided. From bit 12 down:
 | 0 | No | `ddddd` | 31 ticks |
 | 1 | No | `sdddd` | 15 ticks |
 | 1 | Yes | `esddd` | 7 ticks |
+| 2 | No | `ssddd` | 7 ticks |
 | 2 | Yes | `essdd` | 3 ticks |
 
 `e` is the enable bit, `s` a side-set value and `d` a delay bit. The pin count plus the enable bit must
-be at most 5.
+be at most 5. The hardware does not check this.
 
 Programs below use the PIO notation: `side 1` sets the side-set pin to 1, and `[7]` adds 7 ticks of
 delay.
 
 ## Timing
 
-A **tick** is one step of the state machine. A tick occurs every `CLKDIV` clocks.
+A **tick** is one step of the state machine. The `CLKDIV` register sets its length in clocks. A tick is
+at least 2 clocks, because the program memory answers one clock late, so `CLKDIV` 0 and 1 run as 2.
+This limit is [provisional](architecture.md#provisional-choices).
 
 | Case | Time |
 |---|---|
@@ -102,10 +121,8 @@ A **tick** is one step of the state machine. A tick occurs every `CLKDIV` clocks
 | Jump, taken or not taken | 1 tick in both cases |
 
 - **Pins** change at the clock edge that ends the tick, all at the same edge.
-- **After enable**, the first instruction executes after one clock to start and then `CLKDIV` clocks.
-- **`CLKDIV` must be at least 2** with the chip's memory. The memory returns an instruction one clock
-  after its address, so at 0 or 1 the state machine would execute the previous instruction. This is
-  listed as an open issue in `control-fsm.md`.
+- **After enable**, the first instruction executes one tick plus 1 clock later. If the same `CTRL` write
+  also restarts the state machine, it is one tick plus 2 clocks.
 
 ### Stalls
 
@@ -116,16 +133,17 @@ During a stall:
 - Side-set still applies, from the first stalled tick.
 - All other output pins keep their values.
 - The delay has not started. It is counted from the tick on which the instruction completes.
-- The `stalled` status output is 1.
+- `STATUS` bit 8 (`STALLED`) is 1 from the clock after the first stalled tick.
 
 ### Stop, restart and unsupported instructions
 
 | Event | Result |
 |---|---|
-| Disable | Stops on the next clock. The PC, registers and pins keep their values. The rest of a delay is dropped |
+| Disable (`SM_ENABLE` = 0) | Stops on the next clock. The PC, registers, FIFOs and pins keep their values. The rest of a delay is dropped |
 | Enable again | Continues at the current PC |
-| Reset | Every register takes its reset value, and the output pins go to 1 |
-| Unsupported instruction | The PC stops at that instruction. Pins do not change, side-set included. The `unsupported` flag is set and stays set until reset |
+| Restart (`SM_RESTART` = 1) | The PC and registers return to their reset values, the output pins go to 1, and both FIFOs are emptied. The configuration and the program stay |
+| Chip reset | The same for every state machine. It also disables them and resets the configuration |
+| Unsupported instruction | The PC stops at that instruction. Pins do not change, side-set included. `STATUS` bit 9 (`UNSUPPORTED`) is set and stays set until a restart or reset |
 
 ## Instruction details
 
@@ -146,6 +164,8 @@ During a stall:
 - Shift right: new bits enter at bit 7, which suits protocols that send the least significant bit
   first. Shift left: new bits enter at bit 0.
 - The ISR is not moved to the FIFO automatically. The program must use `push`.
+- Each pin has its own synchronizer. Pins that change at the same moment can therefore appear one clock
+  apart, so a program should read several pins together only when they are stable.
 
 ### OUT
 
@@ -157,8 +177,8 @@ During a stall:
 ### PUSH
 
 - Writes the ISR to the RX FIFO, then clears the ISR.
-- Stalls while the RX FIFO is full, so no byte is lost inside the state machine. Input that arrives
-  during the stall is missed.
+- Stalls while the RX FIFO is full, so no byte in the ISR is lost. Input that arrives during the stall
+  is missed, and no flag records it.
 
 ### PULL
 
@@ -171,14 +191,15 @@ During a stall:
 
 ## Configuration
 
-The host writes these registers before it enables the state machine. The addresses are in
-[host-interface.md](spec/host-interface.md).
+The host writes these registers before it enables the state machine. The bit fields are in
+[host-interface.md](spec/host-interface.md#state-machine-registers). The hardware accepts values outside the ranges below, and
+the result is then undefined.
 
 | Register | Sets |
 |---|---|
 | `CLKDIV` | Clocks per tick, whole numbers only |
 | `WRAP` | First and last address of the repeated part of the program |
-| `SIDESET` | First side-set pin, number of pins, and whether side-set is optional |
+| `SIDESET` | First side-set pin, number of pins (at most 5), and whether side-set is optional |
 | `OUT` | First `OUT` pin, number of pins (at most 8), and shift direction |
 | `IN` | First `IN` pin, and shift direction |
 
@@ -194,18 +215,19 @@ bit first, and a stop bit (1). This program sends every byte that the host puts 
 3:  jmp  x--, 2        [6]    ; repeat for all 8 bits
 ```
 
-### Configuration
+### UART configuration
 
-The `OUT` pin and the side-set pin are the same pin, the UART output.
+The `OUT` pin and the side-set pin are the same pin, the UART output `uo_out[4]`.
 
-| Setting | Value | Reason |
+| Register | Value | Meaning |
 |---|---|---|
-| `CLKDIV` | 54 | 8 ticks per bit: 50 MHz ÷ 54 ÷ 8 = 115,740 baud, 0.47% above 115,200 |
-| `WRAP` | Bottom 0, top 3 | Returns to `pull` after the last data bit |
-| `SIDESET` | 1 pin, optional | Lets instructions 0 and 1 drive the line, and 2 and 3 leave it alone |
-| `OUT` | 1 pin, shift right | Sends the least significant bit first |
+| `CLKDIV` | `0x0041` | 65 clocks per tick, 8 ticks per bit: 60 MHz ÷ 65 ÷ 8 = 115,385 baud, 0.16% above 115,200 |
+| `WRAP` | `0x0300` | Bottom 0, top 3: returns to `pull` after the last data bit |
+| `SIDESET` | `0x110C` | Pin 12, 1 pin, optional: instructions 0 and 1 drive the line, 2 and 3 leave it alone |
+| `OUT` | `0x110C` | Pin 12, 1 pin, shift right: sends the least significant bit first |
+| `IN` | `0x1000` | Reset value. Not used |
 
-### Encoding
+### UART encoding
 
 One optional side-set pin divides bits 12:8 into `e s ddd`.
 
@@ -231,7 +253,7 @@ tick on which `pull` takes the byte.
 | 32 to 79 | The same loop, six more times | 1, 0, 1, 0, 1, 0 | Data bits 2 to 7 |
 | 80 | `pull` for the next byte | 1 | Stop bit begins |
 
-- **Every bit lasts 8 ticks**, or 432 clocks. A data bit is 1 tick of `out`, 1 tick of `jmp` and 6
+- **Every bit lasts 8 ticks**, or 520 clocks. A data bit is 1 tick of `out`, 1 tick of `jmp` and 6
   delay ticks.
 - **The loop runs 8 times** although X starts at 7. On the eighth `jmp`, X is 0, so the jump is not
   taken and the PC wraps to 0.
@@ -239,7 +261,7 @@ tick on which `pull` takes the byte.
   the next start bit.
 - **When the FIFO is empty, `pull` stalls.** Side-set still applies, so the line stays at 1, which is the
   idle level. The start bit of the next byte begins 8 ticks after `pull` takes it.
-- **A byte takes 80 ticks**, or 86.4 µs at 50 MHz, with no gap between bytes in the FIFO.
+- **A byte takes 80 ticks**, or 86.7 µs, with no gap between bytes in the FIFO.
 
 [host-interface.md](spec/host-interface.md#example-uart-transmit-on-sm-0) lists the SPI words that load,
 configure and start this program.
@@ -258,13 +280,34 @@ It uses no side-set, 8 ticks per bit, `IN` shift right, and wraps from 4 to 0. T
 ticks after the start bit is seen, which is 1.5 bits: the middle of data bit 0. The program does not
 check the stop bit.
 
+## Example: SPI controller
+
+This program sends one byte and receives one byte in SPI mode 0, most significant bit first. Side-set
+bit 0 is the clock and bit 1 is the chip select, which is active low.
+
+```text
+0:  pull           side 0b10 [1]   ; chip select high, wait for a byte
+1:  set  x, 7      side 0b00       ; chip select low
+2:  out  pins, 1   side 0b00 [1]   ; clock low, change the data output
+3:  in   pins, 1   side 0b01       ; clock high, sample the data input
+4:  jmp  x--, 2    side 0b01       ; repeat for all 8 bits
+5:  push           side 0b00       ; clock low, give the received byte to the host
+```
+
+One bit takes 4 ticks, half with the clock low and half with it high. The message length is fixed at 1
+to 5 bytes when the program is assembled, because no instruction can test for the end of the data.
+
+[PROGRAMS.md](../firmware/host/PROGRAMS.md) lists the register settings and default pins of all three
+programs. The [assembler](../firmware/host/ASSEMBLER.md) accepts this notation.
+
 ## Not supported
 
-Each of these stops the state machine and sets the `unsupported` flag.
+Each of these stops the state machine and sets the `UNSUPPORTED` flag. The assembler rejects them with
+the line number.
 
 | Group | Not supported |
 |---|---|
-| Whole instructions | `mov` and `irq` |
+| Whole instructions | `mov` and `irq`. `nop` is also missing, because PIO encodes it as `mov y, y` |
 | `jmp` | All other conditions: `!x`, `!y`, `y--`, `x!=y`, `pin`, `!osre` |
 | `wait` | Absolute pin numbers (`gpio`) and interrupt flags (`irq`) |
 | `in`, `out` | Any source or destination except `pins`, and counts of 0 or above 8 |
@@ -284,39 +327,27 @@ cannot implement it.
 | Number of instructions | 9 | 7, each with fewer options |
 | X, Y, OSR, ISR and FIFO entries | 32 bits | 8 bits |
 | Bit count of 0 in `in` and `out` | Means 32 | Unsupported |
-| Clock divider | 16-bit integer and 8-bit fraction | 16-bit integer only |
-| Program memory | 32 words shared by four state machines | A separate 64-word memory for each, of which 32 words are reachable |
+| Clock divider | 16-bit integer and 8-bit fraction, at least 1 | 16-bit integer, at least 2 |
+| Program memory | 32 words shared by four state machines | 32 words for each state machine |
 | Automatic push and pull | Yes | No |
+| Two state machines writing one pin | The last write stays | New: a 0 wins |
 | Unsupported instruction | | New: stops and sets a flag that the host can read |
 | Program loading and control | Processors on the same chip | New: an external host, over SPI |
 
 Raspberry Pi does not publish the RTL of PIO. The RTL here was written from the behavior described in
-the [RP2040 datasheet](https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf), chapter 3.
+the [RP2040 datasheet](https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf), chapter 3. The
+UART programs come from Raspberry Pi's
+[pico-examples](https://github.com/raspberrypi/pico-examples), and [PROGRAMS.md](../firmware/host/PROGRAMS.md#credits)
+lists what was changed.
 
 ## Verification
 
-All results are for `7fafd09`, on the state machine alone.
-
-| Check | Command | Result | Evidence |
-|---|---|---|---|
-| Simulation of the state machine and its 10 submodules | `make test-<unit>` | 104 of 104 tests pass | [CI](https://github.com/pouyahatami/protocol-emulator-asic/actions/runs/46319963682), [log](evidence/cocotb-pio_sm.txt) |
-| Formal, state machine and control | `make formal-pio_sm`, `make formal-pio_sm_ctrl` | Proven by induction | [CI](https://github.com/pouyahatami/protocol-emulator-asic/actions/runs/46319963649), [log](evidence/formal-pio_sm.txt) |
-| Formal, output shift register | `make formal-pio_sm_osr` | Pass, up to a fixed number of clocks | [log](evidence/formal-pio_sm.txt) |
-| Three planted faults | `make test-pio_sm` | All caught | [log](evidence/planted-faults-pio_sm.txt) |
-
-- The decoder test tries all 65,536 instruction words and checks which ones are supported.
-- The UART transmit test compares every tick of byte `0x55` with an expected trace, and measures 432
-  clocks per bit at `CLKDIV` 54.
-- The UART receive test runs at `CLKDIV` 1 and 3.
-- The formal proof of the state machine covers the receive side (`wait`, `in`, `push`), with `CLKDIV`
-  at most 3. See
-  [`pio_sm_properties.md`](https://github.com/pouyahatami/protocol-emulator-asic/blob/7fafd098c59895d5de0a4c4bcd4216690bb7beb7/test/formal/pio_sm_properties.md).
-
-**Not tested:** these simulations use a memory that answers in the same clock, not the chip's SRAM.
+[verification.md](verification.md) has the results for the instructions, the four connected state
+machines and the three programs.
 
 ## Not done
 
-- [ ] Merge the state machine and connect it to the memory, the FIFOs and the pins.
-- [ ] Resolve instruction fetch at `CLKDIV` 0 and 1.
 - [ ] Control of pin direction, which I2C needs.
-- [ ] An assembler, and tested SPI and I2C programs.
+- [ ] Conditions that test a pin or the end of the data.
+- [ ] A flag for a receive overrun.
+- [ ] Approval of the four [provisional choices](architecture.md#provisional-choices).
