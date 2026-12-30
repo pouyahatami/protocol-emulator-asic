@@ -1,0 +1,20 @@
+Commit:  fd4024af6228017d2519889a27678a495ed548ba (branch add-host-registers, PR #10)
+Date:    2026-12-28
+Command: cd test/bootloader && vsim -c -do "do run.do; quit -f"
+Tool:    Questa Altera Starter FPGA Edition-64 2025.2
+Note:    excerpt; tool banner, compile messages and local paths removed
+
+[0] test_write_then_read_burst
+[1780000] test_length_one_bursts
+[2440000] test_address_wraps_at_end_of_sram
+[3960000] test_burst_crosses_macro_boundary
+[8400000] test_unknown_opcode_is_ignored
+[9440000] test_chip_select_ends_transfer
+[10600000] test_register_bursts
+[12900000] test_bursts_stay_in_their_page
+[15620000] test_reserved_addresses
+[21580000] test_fifo_bursts
+[24980000] test_chip_select_during_rx_word
+[26300000] test_register_burst_interrupted
+PASS: all bootloader tests passed
+Errors: 0, Warnings: 3, Suppressed Errors: 70

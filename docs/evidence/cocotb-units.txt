@@ -1,0 +1,156 @@
+Commit:  e0ef3a7784f69be6d44d6e1645373ec1b1a7e023 (branch decoder-verified-uart-spi, PR #15)
+Date:    2026-12-28 (UTC)
+Command: make test-units. From CI job https://github.com/pouyahatami/protocol-emulator-asic/actions/runs/52406937928
+Tool:    Icarus Verilog 12.0, cocotb 2.0.1
+Note:    result tables only
+
+TEST                                                   STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+pio_sm_ctrl_tb.test_reset_and_disabled                  PASS         130.00           0.00      84301.10
+pio_sm_ctrl_tb.test_no_tick_holds                       PASS         210.00           0.00     128210.17
+pio_sm_ctrl_tb.test_exec_without_delay                  PASS         150.00           0.00     123507.18
+pio_sm_ctrl_tb.test_stall_then_release                  PASS         170.00           0.00     134737.66
+pio_sm_ctrl_tb.test_delay_sequence                      PASS         190.00           0.00     133152.51
+pio_sm_ctrl_tb.test_delay_ignores_stall_and_delay_val   PASS         150.00           0.00     118238.23
+pio_sm_ctrl_tb.test_disable_from_every_state            PASS         330.00           0.00     135684.77
+pio_sm_ctrl_tb.test_unsupported_holds_in_exec           PASS         150.00           0.00     129587.15
+pio_sm_ctrl_tb.test_delay_ignores_unsupported           PASS         150.00           0.00     129774.26
+pio_sm_ctrl_tb.test_random_against_reference            PASS      100030.00           0.66     151370.84
+TESTS=10 PASS=10 FAIL=0 SKIP=0                                    101660.01           0.68     148920.11
+
+TEST                                             STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+pio_sm_clkdiv_tb.test_reset_holds_tick_low        PASS         210.00           0.00     122725.91
+pio_sm_clkdiv_tb.test_tick_period                 PASS        5590.00           0.03     215670.25
+pio_sm_clkdiv_tb.test_maximum_period              PASS     2621430.00          11.58     226469.99
+pio_sm_clkdiv_tb.test_stop_restarts_full_period   PASS         670.00           0.00     198571.49
+pio_sm_clkdiv_tb.test_stop_on_tick_cycle          PASS         210.00           0.00     175005.73
+pio_sm_clkdiv_tb.test_random_against_reference    PASS      400030.00           1.82     219469.16
+TESTS=6 PASS=6 FAIL=0 SKIP=0                               3028140.00          13.44     225367.63
+
+TEST                                               STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+pio_sm_pc_tb.test_reset_to_zero                     PASS          70.00           0.00      78251.94
+pio_sm_pc_tb.test_holds_without_advance             PASS         150.00           0.00     153675.04
+pio_sm_pc_tb.test_increments_and_rolls_over         PASS         730.00           0.00     197143.90
+pio_sm_pc_tb.test_wrap                              PASS         250.00           0.00     183799.47
+pio_sm_pc_tb.test_single_instruction_loop           PASS         130.00           0.00     166440.63
+pio_sm_pc_tb.test_past_wrap_top_runs_on             PASS         190.00           0.00     178361.18
+pio_sm_pc_tb.test_jump_beats_wrap                   PASS         130.00           0.00     168393.92
+pio_sm_pc_tb.test_jmp_addr_ignored_when_not_taken   PASS          90.00           0.00     167697.63
+pio_sm_pc_tb.test_uart_tx_sequence                  PASS         430.00           0.00     187342.96
+pio_sm_pc_tb.test_random_against_reference          PASS      200350.00           0.97     207170.47
+TESTS=10 PASS=10 FAIL=0 SKIP=0                                202520.01           0.99     205198.30
+
+TEST                                               STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+pio_sm_decode_tb.test_uart_tx_program               PASS           4.00           0.00       3227.63
+pio_sm_decode_tb.test_uart_rx_words                 PASS           5.00           0.00       5799.65
+pio_sm_decode_tb.test_delay_side_split_exhaustive   PASS         352.00           0.04       9193.74
+pio_sm_decode_tb.test_split_examples                PASS           4.00           0.00       6311.97
+pio_sm_decode_tb.test_one_flag_per_opcode           PASS          16.00           0.00       8400.16
+pio_sm_decode_tb.test_unsupported_instructions      PASS          37.00           0.00       8693.10
+pio_sm_decode_tb.test_exhaustive_legality           PASS       65536.00           1.85      35421.59
+pio_sm_decode_tb.test_pull_versus_push              PASS          13.00           0.00       7404.39
+pio_sm_decode_tb.test_random_against_reference      PASS       20000.00           2.27       8818.50
+TESTS=9 PASS=9 FAIL=0 SKIP=0                                   85967.01           4.18      20584.32
+
+TEST                                                    STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+pio_sm_delay_tb.test_reset_to_zero                       PASS          50.00           0.00      70539.93
+pio_sm_delay_tb.test_holds_without_strobes               PASS         110.00           0.00     139725.45
+pio_sm_delay_tb.test_every_delay_takes_that_many_ticks   PASS       11190.00           0.05     203898.00
+pio_sm_delay_tb.test_stalled_between_ticks               PASS         270.00           0.00     176149.02
+pio_sm_delay_tb.test_load_overwrites_stale_count         PASS         110.00           0.00     160310.44
+pio_sm_delay_tb.test_random_against_reference            PASS      200030.00           0.98     203493.90
+TESTS=6 PASS=6 FAIL=0 SKIP=0                                       211760.01           1.05     202207.94
+
+TEST                                                     STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+pio_sm_scratch_tb.test_reset_to_zero                      PASS          50.00           0.00      53649.32
+pio_sm_scratch_tb.test_set_x_and_y                        PASS         150.00           0.00     117773.42
+pio_sm_scratch_tb.test_nothing_changes_without_commit     PASS         130.00           0.00     123753.86
+pio_sm_scratch_tb.test_jmp_x_dec_wraps                    PASS         210.00           0.00     140300.07
+pio_sm_scratch_tb.test_other_instructions_leave_x_and_y   PASS         150.00           0.00     130338.84
+pio_sm_scratch_tb.test_uart_tx_bit_counter                PASS         390.00           0.00     155329.84
+pio_sm_scratch_tb.test_random_against_reference           PASS      200030.00           1.15     173723.09
+TESTS=7 PASS=7 FAIL=0 SKIP=0                                        201110.01           1.17     172342.87
+
+TEST                                               STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+pio_sm_osr_tb.test_reset_to_zero                    PASS          70.00           0.00      66561.16
+pio_sm_osr_tb.test_pull_loads_and_clears_count      PASS         150.00           0.00     120850.10
+pio_sm_osr_tb.test_nothing_changes_without_commit   PASS         130.00           0.00     126922.61
+pio_sm_osr_tb.test_uart_tx_lsb_first                PASS         250.00           0.00     140767.35
+pio_sm_osr_tb.test_left_shift_msb_first             PASS         250.00           0.00     142102.72
+pio_sm_osr_tb.test_multi_bit_out                    PASS         370.00           0.00     161537.68
+pio_sm_osr_tb.test_full_byte_out                    PASS         290.00           0.00     166851.60
+pio_sm_osr_tb.test_count_saturates_at_eight         PASS         170.00           0.00     137438.64
+pio_sm_osr_tb.test_other_instructions_leave_osr     PASS         110.00           0.00     122250.51
+pio_sm_osr_tb.test_random_against_reference         PASS      200170.00           1.22     163682.94
+TESTS=10 PASS=10 FAIL=0 SKIP=0                                201960.01           1.24     162271.99
+
+TEST                                               STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+pio_sm_isr_tb.test_reset_to_zero                    PASS          70.00           0.00      73272.09
+pio_sm_isr_tb.test_nothing_changes_without_commit   PASS         130.00           0.00     131261.32
+pio_sm_isr_tb.test_uart_rx_lsb_first                PASS         230.00           0.00     155369.61
+pio_sm_isr_tb.test_left_shift_msb_first             PASS         230.00           0.00     160594.29
+pio_sm_isr_tb.test_multi_bit_in                     PASS         330.00           0.00     180859.84
+pio_sm_isr_tb.test_full_byte_in                     PASS         250.00           0.00     183896.18
+pio_sm_isr_tb.test_bits_above_in_bits_ignored       PASS         250.00           0.00     184999.29
+pio_sm_isr_tb.test_count_saturates_at_eight         PASS         150.00           0.00     150621.40
+pio_sm_isr_tb.test_push_clears                      PASS         150.00           0.00     162780.23
+pio_sm_isr_tb.test_other_instructions_leave_isr     PASS         110.00           0.00     147356.58
+pio_sm_isr_tb.test_random_against_reference         PASS      400170.00           2.35     170200.24
+TESTS=11 PASS=11 FAIL=0 SKIP=0                                402070.01           2.37     169550.75
+
+TEST                                                       STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+pio_sm_pins_tb.test_reset_all_high_and_released             PASS          70.00           0.00      58509.62
+pio_sm_pins_tb.test_holds_without_strobes                   PASS         110.00           0.00     122153.41
+pio_sm_pins_tb.test_out_pins_window                         PASS          90.00           0.00     101311.69
+pio_sm_pins_tb.test_out_count_beyond_out_bits_drives_zero   PASS          90.00           0.00      99495.88
+pio_sm_pins_tb.test_out_to_other_destinations_leaves_pins   PASS         110.00           0.00     132540.49
+pio_sm_pins_tb.test_side_set                                PASS         150.00           0.00     123969.58
+pio_sm_pins_tb.test_side_set_while_stalled                  PASS          90.00           0.00     111649.62
+pio_sm_pins_tb.test_side_set_wins_over_out                  PASS          90.00           0.00      98586.41
+pio_sm_pins_tb.test_pin_numbers_wrap_modulo_32              PASS         190.00           0.00     128472.96
+pio_sm_pins_tb.test_uart_tx_line                            PASS         770.00           0.01     132095.96
+pio_sm_pins_tb.test_random_against_reference                PASS      200650.00           1.74     115539.98
+TESTS=11 PASS=11 FAIL=0 SKIP=0                                        202410.01           1.76     114978.26
+
+TEST                                             STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+pio_sm_pins_in_tb.test_base_zero_is_identity      PASS           5.00           0.00       5581.99
+pio_sm_pins_in_tb.test_base_selects_bit_zero      PASS          48.00           0.00      13243.43
+pio_sm_pins_in_tb.test_missing_pins_read_zero     PASS           8.00           0.00      12078.63
+pio_sm_pins_in_tb.test_walking_one_every_base     PASS         768.00           0.05      14509.57
+pio_sm_pins_in_tb.test_random_against_reference   PASS        5000.00           0.39      12906.25
+TESTS=5 PASS=5 FAIL=0 SKIP=0                                  5829.00           0.45      12938.40
+
+TEST                                              STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+pio_sm_tb.test_reset_idle_high                     PASS          50.00           0.00      29014.28
+pio_sm_tb.test_empty_fifo_stalls_high              PASS         300.00           0.00      86814.63
+pio_sm_tb.test_one_byte_0x55_trace                 PASS        1720.00           0.02      92488.59
+pio_sm_tb.test_patterns                            PASS        4880.00           0.05      97945.24
+pio_sm_tb.test_back_to_back_stop_bit               PASS        1860.00           0.02      99749.46
+pio_sm_tb.test_bit_timing_clkdiv_54                PASS       87560.00           0.66     133103.91
+pio_sm_tb.test_disable_holds_and_drops_delay       PASS         660.00           0.01     107562.97
+pio_sm_tb.test_illegal_opcode_holds_pc_and_pins    PASS         160.00           0.00     106100.97
+pio_sm_tb.test_illegal_encodings_set_sticky_flag   PASS        1060.00           0.01     117248.93
+pio_sm_tb.test_unsupported_sticky_until_reset      PASS         230.00           0.00     116960.47
+pio_sm_tb.test_rx_lsb_first_bytes                  PASS        2250.00           0.02      94888.98
+pio_sm_tb.test_rx_msb_first                        PASS         810.00           0.01      95058.37
+pio_sm_tb.test_rx_in_base_ignores_other_pins       PASS        1470.00           0.02      95418.03
+pio_sm_tb.test_push_stalls_while_rx_full           PASS        1510.00           0.01     116748.99
+pio_sm_tb.test_uart_rx_program_clkdiv_1            PASS       28290.00           0.23     124997.22
+pio_sm_tb.test_uart_rx_program_clkdiv_3            PASS       39830.00           0.31     126448.73
+pio_sm_tb.test_wait_pin_stalls_with_side_set       PASS         410.00           0.00      94445.55
+pio_sm_tb.test_wait_polarity_zero                  PASS         150.00           0.00      82284.28
+pio_sm_tb.test_wait_on_missing_pin                 PASS         280.00           0.00      90561.78
+TESTS=19 PASS=19 FAIL=0 SKIP=0                               173480.02           1.40     124194.76
+
+TEST                                                  STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+fifo_tb.test_reset_empty                               PASS          41.66           0.00      44717.42
+fifo_tb.test_push_visible_next_cycle                   PASS          58.33           0.00      79745.09
+fifo_tb.test_fill_then_drain_in_order                  PASS         191.66           0.00     113158.24
+fifo_tb.test_push_while_full_drops_and_sets_overflow   PASS         208.32           0.00     119876.30
+fifo_tb.test_push_and_pop_while_full_keeps_byte        PASS         208.32           0.00     118768.30
+fifo_tb.test_push_and_pop_while_empty                  PASS          58.33           0.00      89914.72
+fifo_tb.test_pop_while_empty_does_nothing              PASS         108.33           0.00     106558.34
+fifo_tb.test_overflow_sticky_until_reset               PASS         291.65           0.00     133809.86
+fifo_tb.test_random_against_reference                  PASS      333345.00           2.21     151004.96
+TESTS=9 PASS=9 FAIL=0 SKIP=0                                     334511.63           2.23     150225.61
+
+TESTS=5 PASS=5 FAIL=0 SKIP=0                                   3769474.22          29.98     125752.97

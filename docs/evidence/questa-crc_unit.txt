@@ -1,0 +1,33 @@
+Commit:  fd4024af6228017d2519889a27678a495ed548ba (branch add-host-registers, PR #10)
+Date:    2026-12-28
+Command: cd test/crc_unit && vsim -c -do "do run.do; quit -f"
+Tool:    Questa Altera Starter FPGA Edition-64 2025.2
+Note:    excerpt; tool banner, compile messages and local paths removed
+
+Test 1: CRC16 USB, error-free data packet is accepted
+  pass CRC16 crc_start loads crc_init_value: crc=ffff
+  pass CRC16 over 123456789: crc=ecd2
+  pass CRC16 expected remainder after the sent CRC: crc=800d crc_ok=1
+Test 2: CRC16 USB, data packet with one flipped bit is rejected
+  pass CRC16 with one flipped data bit: crc_ok=0
+Test 3: CRC5 USB, error-free token is accepted
+  pass CRC5 crc_start loads crc_init_value: crc=001f
+  pass CRC5 over the token fields: crc=0008
+  pass CRC5 expected remainder after the sent CRC: crc=000c crc_ok=1
+Test 4: CRC5 USB, token with one flipped bit is rejected
+  pass CRC5 with one flipped token bit: crc_ok=0
+Test 5: CRC15 classic CAN, error-free data frame is accepted
+  pass CRC15 crc_start loads crc_init_value: crc=0000
+  pass CRC15 over the frame fields: crc=04b7
+  pass CRC15 expected remainder after the sent CRC: crc=0000 crc_ok=1
+Test 6: CRC15 classic CAN, data frame with one flipped bit is rejected
+  pass CRC15 with one flipped frame bit: crc_ok=0
+Test 7: register control, register holds while bit_valid is low
+  pass one valid bit shifts the register: crc=fffe
+  pass register holds while bit_valid is low: crc=fffe
+Test 8: register control, crc_start takes priority over bit_valid
+  pass crc_start takes priority over bit_valid: crc=ffff
+Test 9: register control, reset during use clears the register
+  pass reset during use clears the register: crc=0000
+PASS: crc_unit_tb, all checks passed
+Errors: 0, Warnings: 1, Suppressed Errors: 18

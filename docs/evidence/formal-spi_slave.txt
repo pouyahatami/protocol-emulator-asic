@@ -1,0 +1,21 @@
+Commit:  fd4024af6228017d2519889a27678a495ed548ba (branch add-host-registers, PR #10)
+Date:    2026-12-28
+Command: cd test/formal && sby -f spi_slave.sby
+Tool:    SymbiYosys with Yosys 0.70+360, engine smtbmc boolector
+Note:    excerpt; tool banner, compile messages and local paths removed
+
+SBY  1:09:29 [spi_slave_cover] engine_0: Status returned by engine: pass
+SBY  1:09:29 [spi_slave_cover] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:11 (11)
+SBY  1:09:29 [spi_slave_cover] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:08 (8)
+SBY  1:09:29 [spi_slave_cover] summary: engine_0 (smtbmc boolector) returned pass
+SBY  1:09:29 [spi_slave_cover] summary: cover trace: spi_slave_cover/engine_0/trace0.vcd
+SBY  1:09:29 [spi_slave_cover] summary:   reached cover statement spi_slave_formal._witness_.check_spi_slave_formal_sv_123_cover_68 at spi_slave_formal.sv:123.7-123.49 step 6
+SBY  1:09:29 [spi_slave_cover] summary: cover trace: spi_slave_cover/engine_0/trace1.vcd
+SBY  1:09:29 [spi_slave_cover] summary:   reached cover statement spi_slave_formal._witness_.check_spi_slave_formal_sv_116_cover_61 at spi_slave_formal.sv:116.7-116.40 step 36
+SBY  1:09:29 [spi_slave_cover] DONE (PASS, rc=0)
+SBY  1:09:32 [spi_slave_bmc] engine_0: Status returned by engine: pass
+SBY  1:09:32 [spi_slave_bmc] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:14 (14)
+SBY  1:09:32 [spi_slave_bmc] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:18 (18)
+SBY  1:09:32 [spi_slave_bmc] summary: engine_0 (smtbmc boolector) returned pass
+SBY  1:09:32 [spi_slave_bmc] summary: engine_0 did not produce any traces
+SBY  1:09:32 [spi_slave_bmc] DONE (PASS, rc=0)

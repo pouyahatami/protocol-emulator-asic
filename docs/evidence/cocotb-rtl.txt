@@ -1,0 +1,32 @@
+Commit:  e0ef3a7784f69be6d44d6e1645373ec1b1a7e023 (branch decoder-verified-uart-spi, PR #15)
+Date:    2026-12-28 (UTC)
+Command: make test-top. From CI job https://github.com/pouyahatami/protocol-emulator-asic/actions/runs/52406937928
+Tool:    Icarus Verilog 12.0, cocotb 2.0.1
+Note:    result table only
+
+TEST                                                                    STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s)
+test.test_reset_state                                                    PASS          50.00           0.01       8650.91
+test.test_every_word_of_every_macro                                      PASS     2752481.56          21.31     129147.50
+test.test_bursts_cross_every_macro_boundary                              PASS      258164.67           2.00     129342.22
+test.test_registers_after_reset                                          PASS      349361.02           2.65     131595.41
+test.test_configuration_registers                                        PASS     3215913.02          25.54     125929.67
+test.test_tx_fifo_over_spi                                               PASS      605884.10           4.63     130735.28
+test.test_registers_at_the_spi_timing_limits                             PASS      111770.53           0.89     124951.24
+test_state_machines.test_uart_transmit_on_sm0                            PASS      354677.48           3.02     117598.59
+test_state_machines.test_uart_receive_on_sm0                             PASS      577085.25           4.41     130947.45
+test_state_machines.test_fetch_at_the_smallest_dividers                  PASS      724679.35           7.03     103147.06
+test_state_machines.test_receive_at_the_smallest_dividers                PASS     1298039.74          10.21     127159.49
+test_state_machines.test_restart_and_resume                              PASS     1114930.40           7.78     143384.61
+test_state_machines.test_host_access_to_a_running_program                PASS      441357.34           3.80     116227.76
+test_state_machines.test_host_pins_cannot_be_driven                      PASS      189100.77           1.62     116562.22
+test_state_machines.test_program_reads_every_pin                         PASS      372826.75           2.94     126819.04
+test_state_machines.test_four_programs_at_once                           PASS      649299.03           7.54      86114.19
+test_state_machines.test_reload_one_while_three_run                      PASS      919721.54          12.00      76654.75
+test_state_machines.test_two_state_machines_on_one_pin                   PASS      364560.42           3.26     111736.22
+test_state_machines.test_one_state_machine_reads_the_output_of_another   PASS      307496.03           2.53     121487.50
+test_state_machines.test_each_state_machine_uses_its_own_configuration   PASS      732812.35           5.71     128419.12
+test_state_machines.test_full_receive_fifo_stalls_only_its_owner         PASS     2638869.44          31.84      82879.93
+test_state_machines.test_illegal_instruction_is_reported_by_its_owner    PASS      628283.20           5.20     120802.38
+test_state_machines.test_reset_while_programs_run                        PASS      822075.45           8.10     101473.53
+test_state_machines.test_uio_output_path                                 PASS      411425.21           3.31     124452.81
+TESTS=24 PASS=24 FAIL=0 SKIP=0                                                   19840864.69         177.34     111878.27

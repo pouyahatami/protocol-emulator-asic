@@ -1,0 +1,49 @@
+Commit:  7fafd098c59895d5de0a4c4bcd4216690bb7beb7 (branch pio-sm-rx)
+Date:    2026-12-28
+Command: make test-pio_sm, on a copy with one fault added
+Tool:    Icarus Verilog 12.0, cocotb 2.0.1
+Note:    failing tests and summary of each run
+
+=== pio_sm_delay.sv, planted fault (diff from the commit)
+36c36
+<   assign delay_last = (delay_cnt == 5'd1);
+---
+>   assign delay_last = (delay_cnt == 5'd2);
+--- pio_sm_tb
+pio_sm_tb.test_one_byte_0x55_trace                 FAIL         230.00           0.01      29554.55
+pio_sm_tb.test_patterns                            FAIL         210.00           0.01      29486.92
+pio_sm_tb.test_back_to_back_stop_bit               FAIL        1670.00           0.05      36574.29
+pio_sm_tb.test_bit_timing_clkdiv_54                FAIL       87540.00           1.39      62786.94
+pio_sm_tb.test_uart_rx_program_clkdiv_1            FAIL       28290.00           0.60      47002.12
+pio_sm_tb.test_uart_rx_program_clkdiv_3            FAIL       39830.00           0.80      49737.30
+pio_sm_tb.test_wait_pin_stalls_with_side_set       FAIL         370.00           0.02      19854.31
+TESTS=19 PASS=12 FAIL=7 SKIP=0                               167030.02           3.21      52012.45
+
+=== pio_sm_ctrl.sv, planted fault (diff from the commit)
+78c78
+<               sideset_en = 1'b1;
+---
+>               sideset_en = !stall;
+--- pio_sm_tb
+pio_sm_tb.test_one_byte_0x55_trace                 FAIL        1700.00           0.04      41408.14
+pio_sm_tb.test_bit_timing_clkdiv_54                FAIL       87560.00           1.40      62399.79
+pio_sm_tb.test_wait_pin_stalls_with_side_set       FAIL         100.00           0.00      25070.56
+TESTS=19 PASS=16 FAIL=3 SKIP=0                               173170.02           3.30      52508.06
+
+=== pio_sm.sv, planted fault (diff from the commit)
+122c122
+<       (jmp_cond == JmpAlways) || ((jmp_cond == JmpXDec) && (x != 8'd0))
+---
+>       (jmp_cond == JmpAlways) || ((jmp_cond == JmpXDec) && (x > 8'd1))
+--- pio_sm_tb
+pio_sm_tb.test_one_byte_0x55_trace                 FAIL        1410.00           0.04      36044.08
+pio_sm_tb.test_patterns                            FAIL        1390.00           0.03      44930.43
+pio_sm_tb.test_back_to_back_stop_bit               FAIL        1670.00           0.05      36480.76
+pio_sm_tb.test_bit_timing_clkdiv_54                FAIL       87540.00           1.39      62839.17
+pio_sm_tb.test_rx_lsb_first_bytes                  FAIL         370.00           0.01      31719.18
+pio_sm_tb.test_rx_msb_first                        FAIL         370.00           0.01      25337.85
+pio_sm_tb.test_rx_in_base_ignores_other_pins       FAIL         430.00           0.02      25481.44
+pio_sm_tb.test_push_stalls_while_rx_full           FAIL        1010.00           0.03      38854.67
+pio_sm_tb.test_uart_rx_program_clkdiv_1            FAIL       28290.00           0.59      48268.30
+pio_sm_tb.test_uart_rx_program_clkdiv_3            FAIL       39830.00           0.74      53665.74
+TESTS=19 PASS=9 FAIL=10 SKIP=0                               165610.02           3.07      54031.93

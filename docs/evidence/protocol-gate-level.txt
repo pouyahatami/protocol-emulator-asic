@@ -1,0 +1,111 @@
+Commit:  e0ef3a7784f69be6d44d6e1645373ec1b1a7e023 (branch decoder-verified-uart-spi, PR #15)
+Date:    2026-12-29 (UTC)
+Command: test/protocol_decode/run_protocol_checks.py check --gates, on the netlist after layout. From CI job https://github.com/pouyahatami/protocol-emulator-asic/actions/runs/52406937925
+Tool:    Icarus Verilog 13.0, sigrok-cli 0.7.2, libsigrok 0.5.2, libsigrokdecode 0.5.3
+Note:    complete list of checks
+
+Test 1: UART TX, 115,200 baud, on SM 0
+  pass  sigrok bytes on uart_tx: 55 00 ff a7
+  pass  sigrok warnings: []
+  pass  bit period error -0.164% is within the limit: True
+  pass  unknown levels: []
+  pass  unsupported instruction flag: False
+  pass  TX overflow flag: False
+Test 2: UART TX, 2 clk per tick, on SM 3
+  pass  sigrok bytes on uart_tx: 55 00 ff 01 80 a7 3c
+  pass  sigrok warnings: []
+  pass  bit period error -0.004% is within the limit: True
+  pass  unknown levels: []
+  pass  unsupported instruction flag: False
+  pass  TX overflow flag: False
+Test 3: UART RX, 115,200 baud, on SM 1
+  pass  sigrok bytes on uart_rx: 55 00 ff a7
+  pass  sigrok warnings: []
+  pass  bytes from the RX FIFO: 55 00 ff a7
+  pass  unknown levels: []
+  pass  unsupported instruction flag: False
+  pass  TX overflow flag: False
+Test 4: UART RX, 2 clk per tick, 4 bytes back to back, on SM 2
+  pass  sigrok bytes on uart_rx: 55 00 ff a7
+  pass  sigrok warnings: []
+  pass  bytes from the RX FIFO: 55 00 ff a7
+  pass  unknown levels: []
+  pass  unsupported instruction flag: False
+  pass  TX overflow flag: False
+Test 5: SPI controller, 1 MHz, 5-byte memory reads, on SM 0
+  pass  sigrok MOSI messages: 9f 00 00 00 00 | 03 a5 c3 12 00 | 03 0f 69 c5 00
+  pass  sigrok MISO messages: ff ef 40 18 ff | ff ff ff ff 4b | ff ff ff ff 56
+  pass  sigrok warnings: []
+  pass  bytes from the RX FIFO: ff ef 40 18 ff ff ff ff ff 4b ff ff ff ff 56
+  pass  SCK pulses in each message: [40, 40, 40]
+  pass  shortest and longest SCK period in clk: [60.0, 60.0]
+  pass  SCK level at each chip select edge: ['0', '0', '0', '0', '0', '0']
+  pass  problems seen by the memory model: []
+  pass  unknown levels: []
+  pass  unsupported instruction flag: False
+  pass  TX overflow flag: False
+Test 6: SPI controller, 1 MHz, 1-byte messages, on SM 1
+  pass  sigrok MOSI messages: 9f | 01 | 80 | 55
+  pass  sigrok MISO messages: ff | ff | ff | ff
+  pass  sigrok warnings: []
+  pass  bytes from the RX FIFO: ff ff ff ff
+  pass  SCK pulses in each message: [8, 8, 8, 8]
+  pass  shortest and longest SCK period in clk: [60.0, 60.0]
+  pass  SCK level at each chip select edge: ['0', '0', '0', '0', '0', '0', '0', '0']
+  pass  problems seen by the memory model: []
+  pass  unknown levels: []
+  pass  unsupported instruction flag: False
+  pass  TX overflow flag: False
+Test 7: SPI controller, 2 clk per tick, 5-byte memory reads, on SM 2
+  pass  sigrok MOSI messages: 9f 00 00 00 00 | 03 a5 c3 12 00 | 03 0f 69 c5 00
+  pass  sigrok MISO messages: ff ef 40 18 ff | ff ff ff ff 4b | ff ff ff ff 56
+  pass  sigrok warnings: []
+  pass  bytes from the RX FIFO: ff ef 40 18 ff ff ff ff ff 4b ff ff ff ff 56
+  pass  SCK pulses in each message: [40, 40, 40]
+  pass  shortest and longest SCK period in clk: [8.0, 8.0]
+  pass  SCK level at each chip select edge: ['0', '0', '0', '0', '0', '0']
+  pass  problems seen by the memory model: []
+  pass  unknown levels: []
+  pass  unsupported instruction flag: False
+  pass  TX overflow flag: False
+Test 8: planted waveform fault, one data bit inverted on uart_tx, on SM 0
+  pass  caught by sigrok bytes on uart_tx: 55 08 ff a7, sent 55 00 ff a7
+Test 9: planted waveform fault, stop bit low on uart_tx, on SM 0
+  pass  caught by sigrok warnings: ['Frame error'], sent []
+Test 10: planted waveform fault, capture of uart_tx ends in the last byte, on SM 0
+  pass  caught by sigrok bytes on uart_tx: 55 00 ff, sent 55 00 ff a7
+Test 11: planted waveform fault, unknown level on uart_tx, on SM 0
+  pass  caught by unknown levels: [('uart_tx', 247340106)], sent []
+Test 12: planted waveform fault, one data bit inverted on uart_rx, on SM 1
+  pass  caught by sigrok bytes on uart_rx: 55 20 ff a7, sent 55 00 ff a7
+Test 13: planted waveform fault, one bit inverted on spi_mosi, on SM 0
+  pass  caught by sigrok MOSI messages: 9f 00 00 00 00 | 03 ad c3 12 00 | 03 0f 69 c5 00, sent 9f 00 00 00 00 | 03 a5 c3 12 00 | 03 0f 69 c5 00
+Test 14: planted waveform fault, one bit inverted on spi_miso, on SM 0
+  pass  caught by sigrok MISO messages: ff ef 40 18 ff | ff ff ff ff 6b | ff ff ff ff 56, sent ff ef 40 18 ff | ff ff ff ff 4b | ff ff ff ff 56
+Test 15: planted waveform fault, one SCK pulse missing, on SM 0
+  pass  caught by sigrok MOSI messages: 9f 00 00 00 00 | 03 8b 86 24 | 03 0f 69 c5 00, sent 9f 00 00 00 00 | 03 a5 c3 12 00 | 03 0f 69 c5 00
+Test 16: planted waveform fault, one extra SCK pulse after a message, on SM 0
+  pass  caught by SCK pulses in each message: [40, 41, 40], sent [40, 40, 40]
+Test 17: planted waveform fault, chip select low when the capture starts, on SM 0
+  pass  caught by sigrok MOSI messages: none | 9f 00 00 00 00 | 03 a5 c3 12 00 | 03 0f 69 c5 00, sent 9f 00 00 00 00 | 03 a5 c3 12 00 | 03 0f 69 c5 00
+Test 18: planted waveform fault, chip select high for one bit, on SM 0
+  pass  caught by sigrok MOSI messages: 9f 00 00 00 00 | 03 | b8 62 40 | 03 0f 69 c5 00, sent 9f 00 00 00 00 | 03 a5 c3 12 00 | 03 0f 69 c5 00
+Test 19: planted program fault, UART TX sends 7 data bits, on SM 0
+  pass  caught by sigrok bytes on uart_tx: d5 ff 20 a7 ff, sent 55 00 ff 01 80 a7 3c
+Test 20: planted program fault, UART TX bits last 7 ticks, on SM 0
+  pass  caught by sigrok bytes on uart_tx: ad ff 60 d7 fe, sent 55 00 ff 01 80 a7 3c
+Test 21: planted program fault, UART TX sends MSB first, on SM 0
+  pass  caught by sigrok bytes on uart_tx: aa 00 ff 80 01 e5 3c, sent 55 00 ff 01 80 a7 3c
+Test 22: planted program fault, UART RX samples one bit early, on SM 0
+  pass  caught by bytes from the RX FIFO: aa 01 f4 02 01 76 8d fc, sent 55 00 ff 01 80 a7 3c
+Test 23: planted program fault, UART RX shifts in MSB first, on SM 0
+  pass  caught by bytes from the RX FIFO: aa 00 ff 80 01 e5 3c, sent 55 00 ff 01 80 a7 3c
+Test 24: planted program fault, SPI controller sends 7 clocks in byte 1, on SM 0
+  pass  caught by sigrok MOSI messages: 9e 00 00 00 | 03 4b 86 24 | 02 1e d3 8a, sent 9f 00 00 00 00 | 03 a5 c3 12 00 | 03 0f 69 c5 00
+Test 25: planted program fault, SPI controller holds SCK low for one more tick, on SM 0
+  pass  caught by shortest and longest SCK period in clk: [32.0, 40.0], sent [32, 32]
+Test 26: planted program fault, SPI controller sends LSB first, on SM 0
+  pass  caught by sigrok MOSI messages: f9 00 00 00 00 | c0 a5 c3 48 00 | c0 f0 96 a3 00, sent 9f 00 00 00 00 | 03 a5 c3 12 00 | 03 0f 69 c5 00
+Test 27: planted program fault, SPI controller shifts in LSB first, on SM 0
+  pass  caught by bytes from the RX FIFO: ff f7 02 18 ff ff ff ff ff d2 ff ff ff ff 6a, sent ff ef 40 18 ff ff ff ff ff 4b ff ff ff ff 56
+PASS: protocol_decode, all checks passed in 27 tests

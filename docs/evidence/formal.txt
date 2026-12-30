@@ -1,0 +1,50 @@
+Commit:  e0ef3a7784f69be6d44d6e1645373ec1b1a7e023 (branch decoder-verified-uart-spi, PR #15)
+Date:    2026-12-28 (UTC)
+Command: make formal. From CI job https://github.com/pouyahatami/protocol-emulator-asic/actions/runs/52406937889
+Tool:    SymbiYosys with Yosys 0.70+360
+Note:    excerpt; tool banner, compile messages and paths removed
+
+SBY 23:18:38 [pio_sm_ctrl_cover] summary: engine_0 (smtbmc boolector) returned pass
+SBY 23:18:38 [pio_sm_ctrl_cover] summary:   reached cover statement pio_sm_ctrl_formal.c1_delay_load at pio_sm_ctrl_formal.sv:130.3-130.61 step 1
+SBY 23:18:38 [pio_sm_ctrl_cover] summary:   reached cover statement pio_sm_ctrl_formal.c2_delay_dec at pio_sm_ctrl_formal.sv:131.3-131.59 step 1
+SBY 23:18:38 [pio_sm_ctrl_cover] summary:   reached cover statement pio_sm_ctrl_formal.c7_unsup_held at pio_sm_ctrl_formal.sv:140.3-141.61 step 4
+SBY 23:18:38 [pio_sm_ctrl_cover] summary:   reached cover statement pio_sm_ctrl_formal.c4_commit_from_stall at pio_sm_ctrl_formal.sv:134.3-135.59 step 4
+SBY 23:18:38 [pio_sm_ctrl_cover] summary:   reached cover statement pio_sm_ctrl_formal.c9_disable_from_stall at pio_sm_ctrl_formal.sv:144.3-145.71 step 5
+SBY 23:18:38 [pio_sm_ctrl_cover] DONE (PASS, rc=0)
+SBY 23:18:38 [pio_sm_ctrl_prove] summary: engine_0 (smtbmc boolector) returned pass for basecase
+SBY 23:18:38 [pio_sm_ctrl_prove] summary: engine_0 (smtbmc boolector) returned pass for induction
+SBY 23:18:38 [pio_sm_ctrl_prove] summary: successful proof by k-induction.
+SBY 23:18:38 [pio_sm_ctrl_prove] DONE (PASS, rc=0)
+SBY 23:18:39 [pio_sm_delay_cover] summary: engine_0 (smtbmc boolector) returned pass
+SBY 23:18:39 [pio_sm_delay_cover] summary:   reached cover statement pio_sm_delay_formal._witness_.check_pio_sm_delay_formal_sv_49_cover_22 at pio_sm_delay_formal.sv:49.7-49.92 step 3
+SBY 23:18:39 [pio_sm_delay_cover] summary:   reached cover statement pio_sm_delay_formal._witness_.check_pio_sm_delay_formal_sv_52_cover_27 at pio_sm_delay_formal.sv:52.7-52.61 step 4
+SBY 23:18:39 [pio_sm_delay_cover] DONE (PASS, rc=0)
+SBY 23:18:39 [pio_sm_osr_cover] summary: engine_0 (smtbmc boolector) returned pass
+SBY 23:18:39 [pio_sm_osr_cover] summary:   reached cover statement pio_sm_osr_formal._witness_.check_pio_sm_osr_formal_sv_130_cover_176 at pio_sm_osr_formal.sv:130.7-130.61 step 3
+SBY 23:18:39 [pio_sm_osr_cover] summary:   reached cover statement pio_sm_osr_formal._witness_.check_pio_sm_osr_formal_sv_127_cover_174 at pio_sm_osr_formal.sv:127.7-127.32 step 3
+SBY 23:18:39 [pio_sm_osr_cover] DONE (PASS, rc=0)
+SBY 23:18:41 [pio_sm_osr_bmc] summary: engine_0 (smtbmc boolector) returned pass
+SBY 23:18:41 [pio_sm_osr_bmc] DONE (PASS, rc=0)
+SBY 23:18:41 [fifo_cover] summary: engine_0 (smtbmc boolector) returned pass
+SBY 23:18:41 [fifo_cover] summary:   reached cover statement fifo_formal.c4_push_pop_while_empty at fifo_formal.sv:136.3-137.55 step 3
+SBY 23:18:41 [fifo_cover] summary:   reached cover statement fifo_formal.c1_full at fifo_formal.sv:130.3-131.22 step 6
+SBY 23:18:41 [fifo_cover] summary:   reached cover statement fifo_formal.c5_full_after_wrap at fifo_formal.sv:138.3-139.40 step 7
+SBY 23:18:41 [fifo_cover] summary:   reached cover statement fifo_formal.c2_overflow at fifo_formal.sv:132.3-133.26 step 7
+SBY 23:18:41 [fifo_cover] summary:   reached cover statement fifo_formal.c3_push_pop_while_full at fifo_formal.sv:134.3-135.65 step 7
+SBY 23:18:41 [fifo_cover] DONE (PASS, rc=0)
+SBY 23:18:44 [fifo_prove] summary: engine_0 (smtbmc boolector) returned pass for basecase
+SBY 23:18:44 [fifo_prove] summary: engine_0 (smtbmc boolector) returned pass for induction
+SBY 23:18:44 [fifo_prove] summary: successful proof by k-induction.
+SBY 23:18:44 [fifo_prove] DONE (PASS, rc=0)
+SBY 23:18:46 [pio_sm_cover] summary: engine_0 (smtbmc boolector) returned pass
+SBY 23:18:46 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c4_in_window_crosses_missing_pins at pio_sm_formal.sv:180.3-182.31 step 3
+SBY 23:18:46 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c7_wait_1_pin_wraps at pio_sm_formal.sv:187.3-189.58 step 3
+SBY 23:18:46 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c6_wait_released_after_stall at pio_sm_formal.sv:185.3-186.55 step 4
+SBY 23:18:46 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c5_full_isr_pushed at pio_sm_formal.sv:183.3-184.53 step 4
+SBY 23:18:46 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c2_push_stalled at pio_sm_formal.sv:176.3-177.41 step 4
+SBY 23:18:46 [pio_sm_cover] summary:   reached cover statement pio_sm_formal.c3_push_after_stall at pio_sm_formal.sv:178.3-179.37 step 4
+SBY 23:18:46 [pio_sm_cover] DONE (PASS, rc=0)
+SBY 23:19:02 [pio_sm_prove] summary: engine_0 (smtbmc boolector) returned pass for basecase
+SBY 23:19:02 [pio_sm_prove] summary: engine_0 (smtbmc boolector) returned pass for induction
+SBY 23:19:02 [pio_sm_prove] summary: successful proof by k-induction.
+SBY 23:19:02 [pio_sm_prove] DONE (PASS, rc=0)

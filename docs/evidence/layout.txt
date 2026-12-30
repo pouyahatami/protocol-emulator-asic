@@ -1,0 +1,89 @@
+Commit:  e0ef3a7784f69be6d44d6e1645373ec1b1a7e023 (branch decoder-verified-uart-spi, PR #15)
+Date:    2026-12-29 (UTC)
+Command: GitHub Actions workflow gds. https://github.com/pouyahatami/protocol-emulator-asic/actions/runs/52406937925
+Tool:    Tiny Tapeout tt-gds-action, branch ihp-cmos5l
+Note:    selected lines from the build artifacts of that run
+
+=== precheck/results.md
+| Check | Result |
+|-----------|--------|
+| KLayout pin label overlapping drawing | ✅ |
+| KLayout SG13CMOS5L DRC | ✅ |
+| KLayout zero area | ✅ |
+| KLayout Checks | ✅ |
+| Pin check | ✅ |
+| Boundary check | ✅ |
+| Layer check | ✅ |
+| Cell name check | ✅ |
+| Analog pin check | ✅ |
+
+=== final/metrics.json (selected)
+"timing__hold__ws__corner:nom_fast_1p32V_m40C": 0.08970080487840892,
+"timing__setup__ws__corner:nom_fast_1p32V_m40C": 10.5348408534107,
+"timing__hold__ws__corner:nom_slow_1p08V_125C": 0.5791979282349596,
+"timing__setup__ws__corner:nom_slow_1p08V_125C": 2.016088686394072,
+"timing__hold__ws__corner:nom_typ_1p20V_25C": 0.2643871307828327,
+"timing__setup__ws__corner:nom_typ_1p20V_25C": 7.52764361040541,
+"design__max_slew_violation__count": 25,
+"design__max_fanout_violation__count": 79,
+"design__max_cap_violation__count": 14,
+"timing__hold__ws": 0.08970080487840892,
+"timing__setup__ws": 2.016088686394072,
+"timing__hold_vio__count": 0,
+"timing__setup_vio__count": 0,
+"design__die__bbox": "0.0 0.0 1724.16 710.64",
+"design__core__area": 1208170,
+"design__instance__count__stdcell": 11196,
+"design__instance__area__stdcell": 150024,
+"design__instance__count__macros": 4,
+"design__instance__area__macros": 60961.8,
+"design__instance__utilization": 0.174632,
+"design__instance__count__class:sequential_cell": 860,
+"antenna__violating__nets": 0,
+"route__drc_errors": 0,
+"design__lvs_error__count": 0,
+
+=== resolved.json (selected)
+"CLOCK_PERIOD": 16.666,
+
+=== 65-netgen-lvs/reports/lvs.netgen.rpt
+Final result: Circuits match uniquely.
+
+=== 57-openroad-irdropreport/openroad-irdropreport.log
+[INFO PSM-0040] All shapes on net VPWR are connected.
+Worstcase IR drop: 1.24e-04 V
+[INFO PSM-0040] All shapes on net VGND are connected.
+Worstcase IR drop: 9.36e-05 V
+
+=== 56-openroad-stapostpnr/nom_slow_1p08V_125C/checks.rpt
+Pin                                        Limit        Slew       Slack
+------------------------------------------------------------------------
+i_imem3/A_WEN                           0.595200    0.982849   -0.387649 (VIOLATED)
+i_imem1/A_DIN[12]                       0.595200    0.941025   -0.345825 (VIOLATED)
+i_imem1/A_DIN[5]                        0.595200    0.917832   -0.322632 (VIOLATED)
+...
+max slew violation count 25
+max fanout violation count 79
+max cap violation count 11
+
+=== 56-openroad-stapostpnr/nom_typ_1p20V_25C/checks.rpt
+Pin                                        Limit        Slew       Slack
+------------------------------------------------------------------------
+i_imem3/A_WEN                           0.476000    0.636024   -0.160024 (VIOLATED)
+i_imem1/A_DIN[12]                       0.476000    0.619942   -0.143942 (VIOLATED)
+i_imem1/A_DIN[5]                        0.476000    0.602622   -0.126622 (VIOLATED)
+...
+max slew violation count 11
+max fanout violation count 79
+max cap violation count 13
+
+=== 56-openroad-stapostpnr/nom_fast_1p32V_m40C/checks.rpt
+Pin                                        Limit        Slew       Slack
+------------------------------------------------------------------------
+i_imem3/A_WEN                           0.380000    0.418098   -0.038098 (VIOLATED)
+i_imem1/A_DIN[12]                       0.380000    0.412267   -0.032267 (VIOLATED)
+i_imem1/A_DIN[5]                        0.380000    0.396422   -0.016422 (VIOLATED)
+...
+max slew violation count 4
+max fanout violation count 79
+max cap violation count 14
