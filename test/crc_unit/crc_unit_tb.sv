@@ -9,8 +9,8 @@
 // Self-checking testbench for crc_unit with the low-speed USB CRC5 and CRC16
 module crc_unit_tb;
 
-  // 48 MHz clk. 
-  localparam CLK_PERIOD_NS = 20.834;
+  // 60 MHz clk, rounded so that each half period is a whole number of 1 ps steps
+  localparam realtime CLK_PERIOD_NS = 16.666;
 
   // The CRC catalogue check message. The first character sits in the top byte
   localparam int                              MSG_LENGTH_BYTES = 9;

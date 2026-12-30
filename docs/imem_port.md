@@ -2,7 +2,7 @@
 
 `src/imem_port.sv` joins the four `RM_IHPSG13_1P_64x16_c2` instruction SRAMs, `i_imem0` to `i_imem3`, into one 256-word by 16-bit memory with a single access port. The bootloader drives the port with `ADDR_WIDTH = 8`, so the host loads all four macros through one address space.
 
-There is one macro per state machine. A single-port macro does one access per clock, so state machines that share a macro cannot each fetch an instruction every clock. With one macro each, every state machine can. In run mode each state machine will read its own macro directly, through an owner multiplexer in front of that macro; `imem_port` is the load path only. The IHP library has no macro smaller than 64x16.
+There is one macro per state machine. A single-port macro does one access per clock, so state machines that share a macro cannot each fetch an instruction every clock. With one macro each, every state machine can. An enabled state machine reads its own macro directly, through the owner multiplexer in [`sm_slot`](sm_slot.md); `imem_port` is the load path only. The macro side of `imem_port` therefore connects to the four slots, not to the macros. The IHP library has no macro smaller than 64x16.
 
 ## Address map
 
