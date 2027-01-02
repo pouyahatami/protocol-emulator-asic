@@ -9,7 +9,8 @@
 // Self-checking testbench for host_regs. It plays the bootloader and the four state machines
 module host_regs_tb;
 
-  localparam int CLK_PERIOD_NS = 20;
+  // 60 MHz clk, rounded so that each half period is a whole number of 1 ps steps
+  localparam realtime CLK_PERIOD_NS = 16.666;
   localparam int FIFO_DEPTH    = 4;
 
   localparam logic [7:0] ADDR_CTRL      = 8'h00;
@@ -63,7 +64,7 @@ module host_regs_tb;
   host_regs host_regs_instance (.*);
 
   initial clk = 1'b0;
-  always #(CLK_PERIOD_NS / 2) clk = ~clk;
+  always #(CLK_PERIOD_NS / 2.0) clk = ~clk;
 
   function automatic logic [7:0] sm_addr(input int sm, input logic [3:0] offset);
     return 8'(16 * (sm + 1)) + 8'(offset);

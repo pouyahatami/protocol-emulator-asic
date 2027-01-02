@@ -36,7 +36,7 @@ The testbench wires the bootloader to `host_regs`, and to `imem_port` with four 
 
 ### Timing convention
 
-- The clock period is 20 ns (50 MHz).
+- The clock period is 16.666 ns: 60 MHz (16.667 ns), rounded so that each half period is a whole number of 1 ps steps.
 - Inputs change on the falling edge (`@(negedge clk)`), half a cycle away from the rising edge that samples them.
 - The monitor checks outputs at the rising edge. The bootloader and the SRAM model update their registers with nonblocking assignments, so the monitor sees the values that edge samples.
 
