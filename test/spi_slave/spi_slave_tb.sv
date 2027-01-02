@@ -61,13 +61,21 @@ module spi_slave_tb;
 
   spi_slave dut (.*);
 
-  // tx_word and tx_load go through the mux above, so the bootloader's outputs are renamed
+  // tx_word and tx_load go through the mux above, so the bootloader's outputs are renamed. This
+  // testbench uses only the memory commands, so the register bus is idle
   bootloader #(
       .ADDR_WIDTH(ADDR_WIDTH)
   ) bootloader_instance (
       .*,
       .tx_word(boot_tx_word),
-      .tx_load(boot_tx_load)
+      .tx_load(boot_tx_load),
+      .reg_addr     (),
+      .reg_wen      (),
+      .reg_wdata    (),
+      .reg_load     (),
+      .reg_sent     (),
+      .reg_rdata    (16'h0000),
+      .reg_addr_hold(1'b0)
   );
 
   // Macro side of imem_port

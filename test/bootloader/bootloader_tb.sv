@@ -7,7 +7,8 @@
 `default_nettype none
 
 // Self-checking testbench for bootloader. The testbench plays the SPI slave, and the bootloader
-// drives the four IHP 64x16 SRAM models from the PDK through imem_port, as in the top level
+// drives the four IHP 64x16 SRAM models from the PDK through imem_port, and host_regs, as in the
+// top level
 module bootloader_tb;
 
   // 50MHz clk
@@ -44,6 +45,19 @@ module bootloader_tb;
   logic [15:0]           sram_din;
   logic [15:0]           sram_dout;
 
+  // Register bus between the bootloader and host_regs
+  logic [7:0]            reg_addr;
+  logic                  reg_wen;
+  logic [15:0]           reg_wdata;
+  logic                  reg_load;
+  logic                  reg_sent;
+  logic [15:0]           reg_rdata;
+  logic                  reg_addr_hold;
+
+  // State machine side of the FIFOs
+  logic [3:0]            rxf_push;
+  logic [3:0][7:0]       rxf_data;
+
   // Macro side of imem_port
   logic                  mem0_men;
   logic                  mem1_men;
@@ -73,7 +87,32 @@ module bootloader_tb;
       .sram_ren   (sram_ren),
       .sram_addr  (sram_addr),
       .sram_din   (sram_din),
-      .sram_dout  (sram_dout)
+      .sram_dout  (sram_dout),
+      .*
+  );
+
+  host_regs host_regs_instance (
+      .*,
+      .sm_enable         (),
+      .sm_rst_n          (),
+      .sm_clkdiv         (),
+      .sm_wrap_bottom    (),
+      .sm_wrap_top       (),
+      .sm_sideset_base   (),
+      .sm_sideset_count  (),
+      .sm_sideset_opt    (),
+      .sm_out_base       (),
+      .sm_out_count      (),
+      .sm_out_shift_right(),
+      .sm_in_base        (),
+      .sm_in_shift_right (),
+      .sm_pc             (20'b0),
+      .sm_stalled        (4'b0),
+      .sm_unsupported    (4'b0),
+      .txf_data          (),
+      .txf_empty         (),
+      .txf_pop           (4'b0),
+      .rxf_full          ()
   );
 
   imem_port imem_port_instance (
@@ -162,6 +201,8 @@ module bootloader_tb;
   int   read_addr;    // Address of the next word the host should receive
   int   reads_left;   // Words the host still expects in the current read burst
   logic monitor_en;
+  int   sram_access_count;  // SRAM reads and writes since reset
+  logic [15:0] received_words[$];  // Every word loaded into the slave since the last reg_read
 
   // Counts an error and reports it
   task automatic fail(input string msg);
@@ -172,8 +213,8 @@ module bootloader_tb;
   // Outputs are checked at the rising edge
   always @(posedge clk) begin
     if (monitor_en) begin
-      if ($isunknown({sram_men, sram_wen, sram_ren, tx_load}))
-        fail("SRAM strobe or tx_load is X");
+      if ($isunknown({sram_men, sram_wen, sram_ren, tx_load, reg_wen, reg_load, reg_sent}))
+        fail("SRAM strobe, register strobe or tx_load is X");
       if (!sram_men && (sram_wen || sram_ren))
         fail($sformatf("wen=%b ren=%b while men is low", sram_wen, sram_ren));
       if (sram_men && sram_wen && sram_ren)
@@ -182,9 +223,12 @@ module bootloader_tb;
       // Monitoring a write even
       if (sram_men && sram_wen)
         write_count++;
+      if (sram_men)
+        sram_access_count++;
 
       if (tx_load) begin
         tx_count++;
+        received_words.push_back(tx_word);
         if (reads_left > 0) begin
           if (tx_word !== expected_mem[read_addr])
             fail($sformatf("read addr %0d: got %h, expected %h", read_addr, tx_word,
@@ -203,6 +247,8 @@ module bootloader_tb;
     cs_asserted = 1'b0;
     word_ready  = 1'b0;
     rx_word     = '0;
+    rxf_push    = '0;
+    rxf_data    = '0;
     repeat (2) @(posedge clk);
     @(negedge clk);
     rst_n = 1'b1;
@@ -210,6 +256,7 @@ module bootloader_tb;
     write_count = 0;
     tx_count    = 0;
     reads_left  = 0;
+    sram_access_count = 0;
     // The monitor starts after reset, because the bootloader's outputs are unknown before it
     monitor_en = 1'b1;
   endtask
@@ -363,6 +410,195 @@ module bootloader_tb;
     if (write_count != prev_write_count) fail("word written after chip select was deasserted");
   endtask
 
+  // Sends a register write burst. address is the full 16-bit address word
+  task automatic reg_write(input logic [15:0] address, input logic [15:0] data[$]);
+    cs_asserted = 1'b1;
+    @(negedge clk);
+    send_word(OPCODE_WRITE);
+    send_word(address);
+    foreach (data[i]) send_word(data[i]);
+    cs_asserted = 1'b0;
+    repeat (2) @(negedge clk);
+  endtask
+
+  // Sends a register read burst and checks each word the host receives
+  task automatic reg_read(input string test_name, input logic [15:0] address,
+                          input logic [15:0] expected[$]);
+    received_words.delete();
+    cs_asserted = 1'b1;
+    @(negedge clk);
+    send_word(OPCODE_READ);
+    send_word(address);
+    repeat (expected.size()) send_word(16'h0000);
+    cs_asserted = 1'b0;
+    repeat (2) @(negedge clk);
+    // The load after the last word is never sent to the host
+    if (received_words.size() != expected.size() + 1)
+      fail($sformatf("%s: %0d loads, expected %0d", test_name, received_words.size(),
+                     expected.size() + 1));
+    foreach (expected[i]) begin
+      if (received_words[i] !== expected[i])
+        fail($sformatf("%s, word %0d: got %h, expected %h", test_name, i, received_words[i],
+                       expected[i]));
+    end
+  endtask
+
+  task automatic push_received_byte(input int sm, input logic [7:0] value);
+    rxf_data[sm] = value;
+    rxf_push[sm] = 1'b1;
+    @(negedge clk);
+    rxf_push[sm] = 1'b0;
+  endtask
+
+  // Checks that a register burst reaches consecutive registers and never the SRAM
+  task automatic test_register_bursts();
+    $display("[%0t] test_register_bursts", $time);
+    reset();
+    reg_write(16'h0120, {16'h1234, 16'h0302, 16'h1105, 16'h0807, 16'h1009});
+    reg_read("configuration of SM 1", 16'h0120,
+             {16'h1234, 16'h0302, 16'h1105, 16'h0807, 16'h1009, 16'h0000});
+    reg_read("one register", 16'h0121, {16'h0302});
+    reg_read("SM 0 is unchanged", 16'h0110, {16'h0001, 16'h1F00, 16'h0000, 16'h1000, 16'h1000});
+    if (sram_access_count != 0) fail("a register transfer accessed the SRAM");
+  endtask
+
+  // Checks that a burst stays in its page: 0x01FF wraps to 0x0100, and 0x00FF to 0x0000
+  task automatic test_bursts_stay_in_their_page();
+    $display("[%0t] test_bursts_stay_in_their_page", $time);
+    reset();
+    write_burst(0, {16'h5151, 16'h5252});
+    reg_write(16'h01FF, {16'hFFFF, 16'h0004});
+    reg_read("CTRL after a wrapped write", 16'h01FF, {16'h0000, 16'h0004, 16'hF0F0});
+    read_burst(0, 2);
+    write_burst(DEPTH - 1, {16'h6161, 16'h000A});
+    read_burst(DEPTH - 1, 2);
+    reg_read("CTRL after a wrapped SRAM write", 16'h0100, {16'h0004});
+  endtask
+
+  // Checks that addresses from 0x0200 write nothing and load nothing
+  task automatic test_reserved_addresses();
+    logic [15:0] reserved_addresses[$] = {16'h0200, 16'h0300, 16'h0500, 16'h8100, 16'hFF00};
+    $display("[%0t] test_reserved_addresses", $time);
+    reset();
+    write_burst(0, {16'h7171});
+    foreach (reserved_addresses[i]) begin
+      sram_access_count = 0;
+      reg_write(reserved_addresses[i], {16'h000F, 16'h000F});
+      received_words.delete();
+      cs_asserted = 1'b1;
+      @(negedge clk);
+      send_word(OPCODE_READ);
+      send_word(reserved_addresses[i]);
+      repeat (2) send_word(16'h0000);
+      cs_asserted = 1'b0;
+      repeat (2) @(negedge clk);
+      if (received_words.size() != 0)
+        fail($sformatf("read of %h loaded a word", reserved_addresses[i]));
+      if (sram_access_count != 0)
+        fail($sformatf("address %h accessed the SRAM", reserved_addresses[i]));
+      reg_read("CTRL", 16'h0100, {16'h0000});
+    end
+    read_burst(0, 1);
+  endtask
+
+  // Checks that a burst at a FIFO address stays there and that the RX read loses no byte
+  task automatic test_fifo_bursts();
+    $display("[%0t] test_fifo_bursts", $time);
+    reset();
+    reg_write(16'h0138, {16'h0011, 16'h0022, 16'h0033, 16'h0044});
+    reg_read("SM 2 TX is full, no overflow", 16'h0101, {16'hF0B4});
+    reg_read("SM 2 has no overflow", 16'h0135, {16'h0000});
+    reg_write(16'h0138, {16'h0055});
+    reg_read("SM 2 has a TX overflow", 16'h0135, {16'h0400});
+
+    push_received_byte(2, 8'hA1);
+    push_received_byte(2, 8'hA2);
+    push_received_byte(2, 8'hA3);
+    // Each burst loads one word more than the host receives. That byte must stay in the FIFO
+    reg_read("first RX byte", 16'h0139, {16'h80A1});
+    reg_read("remaining RX bytes, then empty", 16'h0139, {16'h80A2, 16'h80A3, 16'h0000, 16'h0000});
+
+    // A byte that arrives while the host receives an empty word must stay in the FIFO
+    cs_asserted = 1'b1;
+    @(negedge clk);
+    send_word(OPCODE_READ);
+    send_word(16'h0139);
+    push_received_byte(2, 8'hA4);
+    repeat (4) @(negedge clk);
+    send_word(16'h0000);
+    cs_asserted = 1'b0;
+    repeat (2) @(negedge clk);
+    reg_read("byte that arrived during an empty word", 16'h0139, {16'h80A4});
+  endtask
+
+  // Checks that chip select rising during an RX word keeps the byte, for the first word of a
+  // burst and for a later one
+  task automatic test_chip_select_during_rx_word();
+    $display("[%0t] test_chip_select_during_rx_word", $time);
+    reset();
+    push_received_byte(0, 8'hB1);
+    push_received_byte(0, 8'hB2);
+    for (int words_received = 0; words_received < 2; words_received++) begin
+      cs_asserted = 1'b1;
+      @(negedge clk);
+      send_word(OPCODE_READ);
+      send_word(16'h0119);
+      repeat (words_received) send_word(16'h0000);
+      cs_asserted = 1'b0;
+      // The partial word never completes, and a late word_ready must not remove the byte
+      send_word(16'h0000);
+      repeat (2) @(negedge clk);
+    end
+    reg_read("only the received byte was removed", 16'h0119, {16'h80B2, 16'h0000});
+
+    // Chip select deasserts in the one cycle that loads the word
+    received_words.delete();
+    cs_asserted = 1'b1;
+    @(negedge clk);
+    send_word(OPCODE_READ);
+    rx_word    = 16'h0119;
+    word_ready = 1'b1;
+    @(negedge clk);
+    word_ready  = 1'b0;
+    cs_asserted = 1'b0;
+    repeat (2) @(negedge clk);
+    if (received_words.size() != 0) fail("a word was loaded after chip select was deasserted");
+  endtask
+
+  // Checks that words after chip select write no register, and that reset ends a register burst
+  task automatic test_register_burst_interrupted();
+    $display("[%0t] test_register_burst_interrupted", $time);
+    reset();
+    cs_asserted = 1'b1;
+    @(negedge clk);
+    send_word(OPCODE_WRITE);
+    send_word(16'h0110);
+    send_word(16'h2222);
+    cs_asserted = 1'b0;
+    send_word(16'h3333);
+    reg_read("late word is not written", 16'h0110, {16'h2222, 16'h1F00});
+
+    for (int is_read = 0; is_read < 2; is_read++) begin
+      cs_asserted = 1'b1;
+      @(negedge clk);
+      send_word(is_read ? OPCODE_READ : OPCODE_WRITE);
+      send_word(16'h0110);
+      send_word(16'h4444);
+      rst_n = 1'b0;
+      @(negedge clk);
+      rst_n = 1'b1;
+      // Chip select is still asserted, so this word is a command after reset, and is unknown
+      @(negedge clk);
+      send_word(16'h5555);
+      send_word(16'h5555);
+      cs_asserted = 1'b0;
+      repeat (2) @(negedge clk);
+      // After a missed reset the late words would go to address 0x0100
+      reg_read("CTRL after reset during a burst", 16'h0100, {16'h0000});
+      reg_read("reset during a burst", 16'h0110, {16'h0001, 16'h1F00});
+    end
+  endtask
+
   initial begin
     errors     = 0;
     monitor_en = 1'b0;
@@ -373,6 +609,12 @@ module bootloader_tb;
     test_burst_crosses_macro_boundary();
     test_unknown_opcode_is_ignored();
     test_chip_select_ends_transfer();
+    test_register_bursts();
+    test_bursts_stay_in_their_page();
+    test_reserved_addresses();
+    test_fifo_bursts();
+    test_chip_select_during_rx_word();
+    test_register_burst_interrupted();
 
     if (errors == 0) $display("PASS: all bootloader tests passed");
     else             $display("FAIL: %0d error(s)", errors);
