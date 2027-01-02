@@ -1,4 +1,4 @@
-.PHONY: help test test-top test-units test-crc-unit test-host-regs test-fifo clean
+.PHONY: help test test-top test-units test-crc-unit test-host-regs test-fifo test-host clean
 
 # Modules under src/ that have a unit testbench at test/<module>_tb.py
 UNITS = pio_sm_ctrl pio_sm_clkdiv pio_sm_pc pio_sm_decode pio_sm_delay pio_sm_scratch \
@@ -10,14 +10,15 @@ CRC_UNIT_BUILD = test/sim_build/crc_unit
 HOST_REGS_BUILD = test/sim_build/host_regs
 
 help:
-	@echo "make test          - run the top-level suite, the unit suites, crc_unit, and host_regs"
+	@echo "make test          - run the top-level suite, unit suites, crc_unit, host_regs, and host"
 	@echo "make test-top      - run the top-level cocotb test suite"
 	@echo "make test-units    - run every unit test suite"
 	@echo "make test-<unit>   - run one unit test suite, for example make test-pio_sm_ctrl"
 	@echo "make test-crc-unit - run the crc_unit testbench in Icarus Verilog"
 	@echo "make test-host-regs - run the host_regs testbench in Icarus Verilog"
 	@echo "make test-fifo     - run the cocotb fifo testbench"
-	@echo "make clean         - remove cocotb, crc_unit, and host_regs build products"
+	@echo "make test-host     - run the host loader and assembler tests"
+	@echo "make clean         - remove cocotb, crc_unit, host_regs, and host build products"
 
 test: test-top test-units test-crc-unit test-host-regs
 
@@ -31,6 +32,18 @@ test-top:
 test-%:
 	$(MAKE) -C test -B -f unit.mk UNIT=$*
 	cd test && $(PYTHON) -m cocotb_tools.check_results results_$*.xml
+
+# Host loader and assembler. Kept as one block so that it adds to test and clean from one place
+.PHONY: test-host clean-host
+test: test-host
+clean: clean-host
+
+test-host:
+	python3 -m pytest -p no:cacheprovider firmware/host/tests
+	$(MAKE) -C firmware/host/sim memory
+
+clean-host:
+	$(MAKE) -C firmware/host/sim clean
 
 # The testbench always exits with status 0, so the last line fails the target unless the
 # testbench printed its PASS summary
