@@ -60,7 +60,7 @@ Read data is on MISO during the matching dummy word.
 - At `TXF` and `RXF` the address does not increase, so one burst moves many bytes.
 - Unused register addresses and reserved addresses read 0. Writes to them are ignored.
 - The instruction memory of an enabled SM reads 0, and writes to it are ignored. Stop an SM before
-  loading its program. Provisional, see [`pin-interface.md`](pin-interface.md).
+  loading its program. Accepted in ADR-014, see [`pin-interface.md`](pin-interface.md).
 
 ## Global registers
 

@@ -6,11 +6,11 @@ Accepted documents:
 
 - [`control-fsm.md`](control-fsm.md) — one SM's ports, internal signals, and control FSM.
 - [`host-interface.md`](host-interface.md) — program loading, configuration, FIFO access, and status.
+- [`pin-interface.md`](pin-interface.md) — pin numbers, shared pins, instruction fetch, and memory ownership.
 
 Proposed documents:
 
 - [`fifo.md`](fifo.md) — the synchronous FIFO used by the state machines.
-- [`pin-interface.md`](pin-interface.md) — pin numbers, shared pins, instruction fetch, and memory ownership.
 
 Planned documents:
 

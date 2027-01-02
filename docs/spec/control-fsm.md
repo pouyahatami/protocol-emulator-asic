@@ -43,7 +43,7 @@ module and connect through its ports.
 
 | Port | Dir | Width | Type | Meaning |
 |---|---|---|---|---|
-| `clk` | in | 1 | Clock | System clock, 50 MHz. |
+| `clk` | in | 1 | Clock | System clock, 60 MHz. |
 | `rst_n` | in | 1 | Level, active low | Reset. Already synchronized at the top level. While 0, every register takes its reset value. |
 | `enable` | in | 1 | Level | 1 = run, 0 = stop. Takes effect on the next clock, not the next tick. |
 
@@ -53,7 +53,7 @@ All static while `enable = 1`.
 
 | Port | Dir | Width | Range | Meaning |
 |---|---|---|---|---|
-| `clkdiv` | in | 16 | 0–65535 | Clocks per tick. 0 and 1 both mean a tick every clock. |
+| `clkdiv` | in | 16 | 0–65535 | Clocks per tick. In `pio_sm`, 0 and 1 both mean a tick every clock. On the chip, `sm_slot` raises 0 and 1 to 2, so a tick lasts at least 2 clocks (ADR-011). |
 | `wrap_top` | in | 5 | 0–31 | After the instruction at this address, PC goes to `wrap_bottom` unless a jump is taken. |
 | `wrap_bottom` | in | 5 | 0–31 | Wrap target. |
 | `sideset_count` | in | 3 | 0–5 | Number of side-set pins. |
@@ -74,13 +74,10 @@ All static while `enable = 1`.
 | `imem_addr` | out | 5 | Registered (= PC) | Address of the current instruction. |
 | `imem_data` | in | 16 | Combinational | Instruction at `imem_addr`, valid in the same cycle. |
 
-> **Open issue: fetch with synchronous SRAM.** This interface assumes `imem_data` is valid in
-> the same cycle as `imem_addr`. The SRAM in
-> [ASIC PR #1](https://github.com/pouyahatami/protocol-emulator-asic/pull/1) returns data one
-> clock later. At `clkdiv >= 2` this is harmless, because the new instruction is valid before
-> the next tick. At `clkdiv <= 1`, each tick would execute the previous instruction. Options,
-> undecided: (1) address the SRAM with `pc_advance ? next_pc : pc`, which adds no latency but
-> must meet 20 ns from SRAM clock-to-Q to address setup; (2) require `clkdiv >= 2`.
+This interface assumes `imem_data` is valid in the same cycle as `imem_addr`. The SRAM returns
+data one clock later. ADR-011 keeps that delay: the PC addresses the SRAM directly, and a chip
+tick lasts at least 2 clocks. `sm_slot` raises `CLKDIV` 0 and 1 to 2 before they reach `pio_sm`.
+The new instruction is valid before the last clock of the tick, when the instruction executes.
 
 ### Ports: TX FIFO
 
@@ -112,8 +109,9 @@ so the FIFO's overflow flag cannot be set by this SM.
 | `pc` | out | 5 | Registered | Current PC, for the host and tests. Same as `imem_addr`. |
 | `unsupported` | out | 1 | Sticky register | 1 after EXEC or STALL sees a v0-illegal instruction. Clears only on reset. |
 
-The pin buses cover all 24 Tiny Tapeout pins. The top-level pin mux decides which SM drives
-each pin.
+The pin buses cover all 24 Tiny Tapeout pins. SM pin 0 to 7 are `ui_in`, 8 to 15 are `uo_out`,
+and 16 to 23 are `uio` (ADR-012). The top-level pin mux lets a 0 win when two SMs share a pin
+(ADR-013). A stopped SM holds its pins until restart.
 
 ### Internal signals
 
@@ -125,8 +123,9 @@ each pin.
 | `tick` | 1 | Combinational | `enable && active && (clkdiv <= 1 \|\| div_cnt == clkdiv - 1)`. `div_cnt` returns to 0 on a tick. |
 
 `active` comes from the control FSM and is 0 only in DISABLED, so the divider starts counting
-on the first clock in EXEC. The first tick therefore falls on the `max(clkdiv, 1)`-th clock
-in EXEC, for every value of `clkdiv`.
+on the first clock in EXEC. In `pio_sm`, the first tick therefore falls on the `max(clkdiv, 1)`-th
+clock in EXEC, for every value of `clkdiv`. On the chip, `sm_slot` raises `clkdiv` 0 and 1 to 2
+before they reach `pio_sm` (ADR-011).
 
 **Decoder.** Combinational from `imem_data`. `op`, `ds_field`, and `args` stay inside the
 decoder. Every other module sees an instruction only through its `is_*` flag and the
@@ -343,7 +342,8 @@ These all affect the golden trace.
    input path into EXEC.
 4. **`enable` acts on the next clock, not the next tick.** The divider is held in DISABLED, so
    the FSM would otherwise never get a tick to leave it. The divider starts counting on the first
-   clock in EXEC, and the first instruction executes on the `max(clkdiv, 1)`-th clock in EXEC.
+   clock in EXEC. In `pio_sm`, the first instruction executes on the `max(clkdiv, 1)`-th clock
+   in EXEC. On the chip, `sm_slot` first raises `clkdiv` to at least 2 (ADR-011).
 5. **All `pins_out` reset to 1.** Simplest choice that keeps UART idle high. SPI and I2C programs
    set their own levels on the first tick.
 6. **An illegal instruction freezes in EXEC, not STALL.** `stalled` stays 0 so a FIFO wait is

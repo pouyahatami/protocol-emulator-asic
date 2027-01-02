@@ -3,14 +3,17 @@
 This document defines which chip pins the state machines (SMs) reach, what happens when SMs share a
 pin, how an SM fetches its instructions, and what the host may do to the memory of a running SM.
 
-**Status: Provisional: needs the project owner's review.** The four choices below were made to
-continue the work. None of them is approved. Each section lists the alternatives.
+- Status: Accepted.
+- Decisions: [ADR-011](https://github.com/pouyahatami/protocol-emulator-research/blob/main/decisions/011-sram-fetch-min-tick.md),
+  [ADR-012](https://github.com/pouyahatami/protocol-emulator-research/blob/main/decisions/012-sm-pin-numbers.md),
+  [ADR-013](https://github.com/pouyahatami/protocol-emulator-research/blob/main/decisions/013-shared-pin-zero-wins.md),
+  [ADR-014](https://github.com/pouyahatami/protocol-emulator-research/blob/main/decisions/014-running-sm-memory-access.md).
 
 RTL: [`src/pin_mux.sv`](../../src/pin_mux.sv) and [`src/sm_slot.sv`](../../src/sm_slot.sv).
 
 ## 1. Instruction fetch
 
-**Provisional: needs the project owner's review.**
+Accepted in ADR-011.
 
 Each SM reads its own 64x16 SRAM. `pio_sm` expects the instruction in the same cycle as the address,
 and the SRAM returns it one clock later. The PC therefore addresses the SRAM directly, and a tick
@@ -24,7 +27,7 @@ lasts at least 2 clocks:
 - **Effect on timing:** none at `CLKDIV` 2 and above. Every instruction, delay, stall, jump and wrap
   takes the number of ticks in [`control-fsm.md`](control-fsm.md). The new instruction arrives in the
   second clock of its tick or earlier, and an instruction executes only on the last clock of a tick.
-- **Limit:** at most one instruction every 2 clocks, 25 million per second at 50 MHz.
+- **Limit:** at most one instruction every 2 clocks, 30 million per second at 60 MHz.
 - `CLKDIV` reads back the value that the host wrote.
 - **Start:** the first instruction executes `max(CLKDIV, 2)` + 1 clocks after the enable bit changes,
   or + 2 clocks when the same write also restarts the SM. The extra clocks read the SRAM.
@@ -42,7 +45,7 @@ through the decoder and the jump condition back to the SRAM address must then fi
 
 ## 2. Pin numbers
 
-**Provisional: needs the project owner's review.**
+Accepted in ADR-012.
 
 | SM pin | Chip pin | An SM can read | An SM can drive |
 |---|---|---|---|
@@ -69,7 +72,7 @@ through the decoder and the jump condition back to the SRAM address must then fi
 
 ## 3. Two state machines on one pin
 
-**Provisional: needs the project owner's review.**
+Accepted in ADR-013.
 
 **A 0 wins.** The level is the AND of all SMs, and no SM has priority:
 
@@ -89,7 +92,7 @@ over its pins.
 
 ## 4. Host access to the memory of a running SM
 
-**Provisional: needs the project owner's review.**
+Accepted in ADR-014.
 
 `SM_ENABLE` selects the owner of each SRAM. While an SM is enabled:
 
