@@ -5,7 +5,7 @@ project:
   discord:      "pouyah10"      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
   description:  "A firmware-programmable engine for deterministic hardware protocols" # One line description of what your project does
   language:     "SystemVerilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
-  clock_hz:     50000000 # Initial target; update if implementation results require it
+  clock_hz:     60000000 # 40 clk cycles per low-speed USB bit, 6 per 10BASE-T bit; see ADR-006
 
   # How many tiles your design occupies? A single tile is about 167x108 uM.
   tiles: "8x4"          # Competition allocation
@@ -23,6 +23,22 @@ project:
     - "spi_slave.sv"
     - "bootloader.sv"
     - "imem_port.sv"
+    - "fifo.sv"
+    - "host_regs.sv"
+    - "pio/pio_pkg.sv"
+    - "pio/pio_sm_clkdiv.sv"
+    - "pio/pio_sm_ctrl.sv"
+    - "pio/pio_sm_pc.sv"
+    - "pio/pio_sm_decode.sv"
+    - "pio/pio_sm_delay.sv"
+    - "pio/pio_sm_scratch.sv"
+    - "pio/pio_sm_osr.sv"
+    - "pio/pio_sm_isr.sv"
+    - "pio/pio_sm_pins.sv"
+    - "pio/pio_sm_pins_in.sv"
+    - "pio/pio_sm.sv"
+    - "sm_slot.sv"
+    - "pin_mux.sv"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
@@ -31,31 +47,31 @@ pinout:
   ui[0]: "SCLK"
   ui[1]: "CS_N"
   ui[2]: "MOSI"
-  ui[3]: "placeholder"
-  ui[4]: "placeholder"
-  ui[5]: "placeholder"
-  ui[6]: "placeholder"
-  ui[7]: "placeholder"
+  ui[3]: "SM pin 3 (UART RX)"
+  ui[4]: "SM pin 4"
+  ui[5]: "SM pin 5"
+  ui[6]: "SM pin 6"
+  ui[7]: "SM pin 7"
 
   # Outputs
   uo[0]: "MISO"
-  uo[1]: "placeholder"
-  uo[2]: "placeholder"
-  uo[3]: "placeholder"
-  uo[4]: "placeholder"
-  uo[5]: "placeholder"
-  uo[6]: "placeholder"
-  uo[7]: "placeholder"
+  uo[1]: "SM pin 9"
+  uo[2]: "SM pin 10"
+  uo[3]: "SM pin 11"
+  uo[4]: "SM pin 12 (UART TX)"
+  uo[5]: "SM pin 13"
+  uo[6]: "SM pin 14"
+  uo[7]: "SM pin 15"
 
   # Bidirectional pins
-  uio[0]: "placeholder (input only)"
-  uio[1]: "placeholder (input only)"
-  uio[2]: "placeholder (input only)"
-  uio[3]: "placeholder (input only)"
-  uio[4]: "placeholder (input only)"
-  uio[5]: "placeholder (input only)"
-  uio[6]: "placeholder (input only)"
-  uio[7]: "placeholder (input only)"
+  uio[0]: "SM pin 16 (input only)"
+  uio[1]: "SM pin 17 (input only)"
+  uio[2]: "SM pin 18 (input only)"
+  uio[3]: "SM pin 19 (input only)"
+  uio[4]: "SM pin 20 (input only)"
+  uio[5]: "SM pin 21 (input only)"
+  uio[6]: "SM pin 22 (input only)"
+  uio[7]: "SM pin 23 (input only)"
 
 # Do not change!
 yaml_version: 6

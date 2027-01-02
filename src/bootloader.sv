@@ -6,9 +6,8 @@
 `timescale 1ns/1ps
 `default_nettype none
 
-// Bootloader statemachine sits between the SPI slave and the instruction SRAM and lets an
-// external host load and read back the program image. Incoming SPI words are decoded as host
-// commands and turned into SRAM write and read accesses
+// Turns host commands from the SPI slave into instruction SRAM and register accesses; see
+// docs/spec/host-interface.md
 module bootloader #(
     // 8 bits address the 256 words of imem_port
     parameter int ADDR_WIDTH = 8
@@ -29,13 +28,26 @@ module bootloader #(
     output logic              sram_ren,
     output logic [ADDR_WIDTH-1:0] sram_addr,
     output logic [15:0]       sram_din,
-    input  logic [15:0]       sram_dout     
+    input  logic [15:0]       sram_dout,
+
+    // Register bus to host_regs. reg_rdata and reg_addr_hold are combinational from reg_addr
+    output logic [7:0]        reg_addr,
+    output logic              reg_wen,
+    output logic [15:0]       reg_wdata,
+    output logic              reg_load,
+    output logic              reg_sent,
+    input  logic [15:0]       reg_rdata,
+    input  logic              reg_addr_hold
 );
 
   localparam logic [15:0]       OPCODE_WRITE = 16'h0002;
   localparam logic [15:0]       OPCODE_READ  = 16'h0003;
 
-  typedef enum logic [2:0] {
+  // Upper byte of the address word
+  localparam logic [7:0]        PAGE_SRAM      = 8'h00;
+  localparam logic [7:0]        PAGE_REGISTERS = 8'h01;
+
+  typedef enum logic [3:0] {
     IDLE,
     DECODE,
     WRITE_ADDRESS,
@@ -43,6 +55,9 @@ module bootloader #(
     READ_ADDRESS,
     READ_FIRST,
     READ_STREAM,
+    REG_WRITE_DATA,
+    REG_READ_LOAD,
+    REG_READ_SEND,
     IGNORE
   } state_t;
 
@@ -50,7 +65,8 @@ module bootloader #(
   state_t            state_d;
   
   // In a write burst, addr_q is the address of the next data word. In a read burst, it is the
-  // address of the next word to fetch, one ahead of the word in sram_dout
+  // address of the next word to fetch, one ahead of the word in sram_dout. In a register read, it
+  // is the address of the word being sent
   logic [ADDR_WIDTH-1:0] addr_q;
   logic [ADDR_WIDTH-1:0] addr_d;
 
@@ -79,6 +95,9 @@ module bootloader #(
     sram_ren  = 1'b0;
     sram_addr = addr_q;
     tx_load   = 1'b0;
+    reg_wen   = 1'b0;
+    reg_load  = 1'b0;
+    reg_sent  = 1'b0;
 
     case (state_q)
       IDLE: begin
@@ -95,8 +114,10 @@ module bootloader #(
 
       WRITE_ADDRESS: begin
         if (word_valid) begin
-          addr_d  = rx_word[ADDR_WIDTH-1:0];
-          state_d = WRITE_DATA;
+          addr_d = rx_word[ADDR_WIDTH-1:0];
+          if (rx_word[15:8] == PAGE_SRAM)           state_d = WRITE_DATA;
+          else if (rx_word[15:8] == PAGE_REGISTERS) state_d = REG_WRITE_DATA;
+          else                                      state_d = IGNORE;
         end
       end
 
@@ -114,11 +135,18 @@ module bootloader #(
       // from rx_word directly. The first word is then in sram_dout during READ_FIRST
       READ_ADDRESS: begin
         if (word_valid) begin
-          sram_men  = 1'b1;
-          sram_ren  = 1'b1;
-          sram_addr = rx_word[ADDR_WIDTH-1:0];
-          addr_d    = rx_word[ADDR_WIDTH-1:0] + ADDR_WIDTH'(1);
-          state_d   = READ_FIRST;
+          if (rx_word[15:8] == PAGE_SRAM) begin
+            sram_men  = 1'b1;
+            sram_ren  = 1'b1;
+            sram_addr = rx_word[ADDR_WIDTH-1:0];
+            addr_d    = rx_word[ADDR_WIDTH-1:0] + ADDR_WIDTH'(1);
+            state_d   = READ_FIRST;
+          end else if (rx_word[15:8] == PAGE_REGISTERS) begin
+            addr_d  = rx_word[ADDR_WIDTH-1:0];
+            state_d = REG_READ_LOAD;
+          end else begin
+            state_d = IGNORE;
+          end
         end
       end
 
@@ -145,7 +173,33 @@ module bootloader #(
         end
       end
 
-      // An unknown opcode discards every word until chip select is deasserted
+      // The address stays on a FIFO, so one burst moves many bytes
+      REG_WRITE_DATA: begin
+        if (word_valid) begin
+          reg_wen = 1'b1;
+          if (!reg_addr_hold) addr_d = addr_q + ADDR_WIDTH'(1);
+        end
+      end
+
+      // Register reads do not prefetch, because fetching a FIFO word that the host never reads
+      // would lose a byte
+      REG_READ_LOAD: begin
+        if (cs_asserted) begin
+          tx_load  = 1'b1;
+          reg_load = 1'b1;
+        end
+        state_d = REG_READ_SEND;
+      end
+
+      REG_READ_SEND: begin
+        if (word_valid) begin
+          reg_sent = 1'b1;
+          if (!reg_addr_hold) addr_d = addr_q + ADDR_WIDTH'(1);
+          state_d  = REG_READ_LOAD;
+        end
+      end
+
+      // An unknown opcode or address discards every word until chip select is deasserted
       IGNORE: begin
       end
 
@@ -156,8 +210,10 @@ module bootloader #(
     if (!cs_asserted) state_d = IDLE;
   end
 
-  assign sram_din = rx_word;
-  assign tx_word  = sram_dout;
+  assign sram_din  = rx_word;
+  assign reg_addr  = 8'(addr_q);
+  assign reg_wdata = rx_word;
+  assign tx_word   = (state_q == REG_READ_LOAD) ? reg_rdata : sram_dout;
 
 endmodule
 

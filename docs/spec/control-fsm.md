@@ -2,7 +2,8 @@
 
 - Status: Accepted.
 - Written: 2026-10-24. Accepted: 2026-10-25.
-- Scope: one SM, the subset needed for UART TX.
+- Scope: one SM, the subset needed for UART TX, plus `WAIT PIN`, `IN PINS`, and `PUSH` for
+  UART RX.
 - Related: the UART TX program, SM requirements, ADR-001 (SM count), and the RP2040 PIO note in
   [`protocol-emulator-research`](https://github.com/pouyahatami/protocol-emulator-research).
   The SM module and control FSM diagrams live there too.
@@ -13,7 +14,9 @@
   [`src/pio/pio_sm_delay.sv`](../../src/pio/pio_sm_delay.sv) the delay counter,
   [`src/pio/pio_sm_scratch.sv`](../../src/pio/pio_sm_scratch.sv) the X and Y registers,
   [`src/pio/pio_sm_osr.sv`](../../src/pio/pio_sm_osr.sv) the OSR,
-  [`src/pio/pio_sm_pins.sv`](../../src/pio/pio_sm_pins.sv) the pin outputs, and
+  [`src/pio/pio_sm_isr.sv`](../../src/pio/pio_sm_isr.sv) the ISR,
+  [`src/pio/pio_sm_pins.sv`](../../src/pio/pio_sm_pins.sv) the pin outputs,
+  [`src/pio/pio_sm_pins_in.sv`](../../src/pio/pio_sm_pins_in.sv) the input pin view, and
   [`src/pio/pio_sm.sv`](../../src/pio/pio_sm.sv) the SM wrapper.
   [`src/pio/pio_pkg.sv`](../../src/pio/pio_pkg.sv) holds the opcode and field encodings they
   share.
@@ -40,7 +43,7 @@ module and connect through its ports.
 
 | Port | Dir | Width | Type | Meaning |
 |---|---|---|---|---|
-| `clk` | in | 1 | Clock | System clock, 50 MHz. |
+| `clk` | in | 1 | Clock | System clock, 60 MHz. |
 | `rst_n` | in | 1 | Level, active low | Reset. Already synchronized at the top level. While 0, every register takes its reset value. |
 | `enable` | in | 1 | Level | 1 = run, 0 = stop. Takes effect on the next clock, not the next tick. |
 
@@ -50,7 +53,7 @@ All static while `enable = 1`.
 
 | Port | Dir | Width | Range | Meaning |
 |---|---|---|---|---|
-| `clkdiv` | in | 16 | 0–65535 | Clocks per tick. 0 and 1 both mean a tick every clock. |
+| `clkdiv` | in | 16 | 0–65535 | Clocks per tick. In `pio_sm`, 0 and 1 both mean a tick every clock. On the chip, `sm_slot` raises 0 and 1 to 2, so a tick lasts at least 2 clocks (ADR-011). |
 | `wrap_top` | in | 5 | 0–31 | After the instruction at this address, PC goes to `wrap_bottom` unless a jump is taken. |
 | `wrap_bottom` | in | 5 | 0–31 | Wrap target. |
 | `sideset_count` | in | 3 | 0–5 | Number of side-set pins. |
@@ -59,6 +62,8 @@ All static while `enable = 1`.
 | `out_base` | in | 5 | 0–23 | First OUT pin. |
 | `out_count` | in | 4 | 0–8 | Number of OUT pins. |
 | `shift_right` | in | 1 | 0–1 | 1 = OSR shifts right, so `OUT` sends the LSB first. |
+| `in_base` | in | 5 | 0–31 | First IN pin. IN bit i reads pin `in_base + i`, modulo 32. |
+| `in_shift_right` | in | 1 | 0–1 | 1 = ISR shifts right, so new bits enter at the top and `IN` captures an LSB-first byte. Separate from `shift_right`, as on RP2040. |
 
 `sideset_count + sideset_opt` must be at most 5.
 
@@ -69,13 +74,10 @@ All static while `enable = 1`.
 | `imem_addr` | out | 5 | Registered (= PC) | Address of the current instruction. |
 | `imem_data` | in | 16 | Combinational | Instruction at `imem_addr`, valid in the same cycle. |
 
-> **Open issue: fetch with synchronous SRAM.** This interface assumes `imem_data` is valid in
-> the same cycle as `imem_addr`. The SRAM in
-> [ASIC PR #1](https://github.com/pouyahatami/protocol-emulator-asic/pull/1) returns data one
-> clock later. At `clkdiv >= 2` this is harmless, because the new instruction is valid before
-> the next tick. At `clkdiv <= 1`, each tick would execute the previous instruction. Options,
-> undecided: (1) address the SRAM with `pc_advance ? next_pc : pc`, which adds no latency but
-> must meet 20 ns from SRAM clock-to-Q to address setup; (2) require `clkdiv >= 2`.
+This interface assumes `imem_data` is valid in the same cycle as `imem_addr`. The SRAM returns
+data one clock later. ADR-011 keeps that delay: the PC addresses the SRAM directly, and a chip
+tick lasts at least 2 clocks. `sm_slot` raises `CLKDIV` 0 and 1 to 2 before they reach `pio_sm`.
+The new instruction is valid before the last clock of the tick, when the instruction executes.
 
 ### Ports: TX FIFO
 
@@ -85,19 +87,31 @@ All static while `enable = 1`.
 | `txf_empty` | in | 1 | From the FIFO | 1 = nothing to send. |
 | `txf_pop` | out | 1 | Combinational, one-cycle pulse | Remove the oldest byte at this clock edge. `txf_pop = commit && is_pull`. |
 
+### Ports: RX FIFO
+
+| Port | Dir | Width | Type | Meaning |
+|---|---|---|---|---|
+| `rxf_data` | out | 8 | Registered (= `isr`) | Byte to add to the FIFO. Sampled by the FIFO only when `rxf_push = 1`. |
+| `rxf_push` | out | 1 | Combinational, one-cycle pulse | Add `rxf_data` at this clock edge. `rxf_push = commit && is_push`. |
+| `rxf_full` | in | 1 | From the FIFO | 1 = no room. A blocking `PUSH` stalls while it is 1. |
+
+`rxf_push` is never 1 while `rxf_full = 1`, because the stall check holds the `PUSH` instead,
+so the FIFO's overflow flag cannot be set by this SM.
+
 ### Ports: pins and status
 
 | Port | Dir | Width | Type | Meaning |
 |---|---|---|---|---|
-| `pins_in` | in | 24 | Synchronized | Pin levels after the top level's 2-flop synchronizers, so 2 clocks old. Unused by UART TX. |
+| `pins_in` | in | 24 | Synchronized | Pin levels after the top level's 2-flop synchronizers, so 2 clocks old. Read by `IN PINS` and `WAIT PIN`. |
 | `pins_out` | out | 24 | Registered | Value this SM wants on each pin. Reset: all 1, so UART TX idles high. |
 | `pins_oe` | out | 24 | Registered | 1 = this SM drives the pin. Reset: all 0. Only matters on the 8 bidirectional pins. |
 | `stalled` | out | 1 | From state register | 1 while the FSM is in STALL. |
 | `pc` | out | 5 | Registered | Current PC, for the host and tests. Same as `imem_addr`. |
 | `unsupported` | out | 1 | Sticky register | 1 after EXEC or STALL sees a v0-illegal instruction. Clears only on reset. |
 
-The pin buses cover all 24 Tiny Tapeout pins. The top-level pin mux decides which SM drives
-each pin. RX ports (`rxf_data`, `rxf_push`, `rxf_full`) come with UART RX.
+The pin buses cover all 24 Tiny Tapeout pins. SM pin 0 to 7 are `ui_in`, 8 to 15 are `uo_out`,
+and 16 to 23 are `uio` (ADR-012). The top-level pin mux lets a 0 win when two SMs share a pin
+(ADR-013). A stopped SM holds its pins until restart.
 
 ### Internal signals
 
@@ -109,8 +123,9 @@ each pin. RX ports (`rxf_data`, `rxf_push`, `rxf_full`) come with UART RX.
 | `tick` | 1 | Combinational | `enable && active && (clkdiv <= 1 \|\| div_cnt == clkdiv - 1)`. `div_cnt` returns to 0 on a tick. |
 
 `active` comes from the control FSM and is 0 only in DISABLED, so the divider starts counting
-on the first clock in EXEC. The first tick therefore falls on the `max(clkdiv, 1)`-th clock
-in EXEC, for every value of `clkdiv`.
+on the first clock in EXEC. In `pio_sm`, the first tick therefore falls on the `max(clkdiv, 1)`-th
+clock in EXEC, for every value of `clkdiv`. On the chip, `sm_slot` raises `clkdiv` 0 and 1 to 2
+before they reach `pio_sm` (ADR-011).
 
 **Decoder.** Combinational from `imem_data`. `op`, `ds_field`, and `args` stay inside the
 decoder. Every other module sees an instruction only through its `is_*` flag and the
@@ -118,9 +133,12 @@ argument fields, and at most one flag is 1.
 
 | Signal | Width | Bits | Meaning |
 |---|---|---|---|
-| `op` | 3 | `[15:13]` | Opcode: `000` JMP, `011` OUT, `100` PUSH/PULL, `111` SET. |
+| `op` | 3 | `[15:13]` | Opcode: `000` JMP, `001` WAIT, `010` IN, `011` OUT, `100` PUSH/PULL, `111` SET. |
 | `is_jmp` | 1 | `op == 000` | Instruction is `JMP`. |
+| `is_wait` | 1 | `op == 001` | Instruction is `WAIT`. |
+| `is_in` | 1 | `op == 010` | Instruction is `IN`. |
 | `is_out` | 1 | `op == 011` | Instruction is `OUT`. |
+| `is_push` | 1 | `op == 100 && !args[7]` | Instruction is `PUSH`. |
 | `is_pull` | 1 | `op == 100 && args[7]` | Instruction is `PULL`. |
 | `is_set` | 1 | `op == 111` | Instruction is `SET`. |
 | `ds_field` | 5 | `[12:8]` | Delay/side-set field. |
@@ -130,10 +148,15 @@ argument fields, and at most one flag is 1.
 | `delay_val` | 0–5 | From `ds_field` | The low `5 − sideset_count − sideset_opt` bits. |
 | `jmp_cond` | 3 | `args[7:5]` | `000` always, `010` X-- (jump if X ≠ 0). |
 | `jmp_addr` | 5 | `args[4:0]` | Jump target. |
+| `wait_pol` | 1 | `args[7]` | `WAIT` polarity: the level to wait for. |
+| `wait_src` | 2 | `args[6:5]` | `WAIT` source. `00` GPIO, `01` PIN, `10` IRQ. Only PIN is supported. |
+| `wait_index` | 5 | `args[4:0]` | `WAIT PIN` index, relative to `in_base`. |
 | `set_dest` | 3 | `args[7:5]` | `001` X, `010` Y, `000` pins. |
 | `set_data` | 5 | `args[4:0]` | Immediate value. |
 | `out_dest` | 3 | `args[7:5]` | `000` pins. |
 | `out_bits` | 5 | `args[4:0]` | Bits to shift out, 1–8. 0 and values above 8 are unsupported in v0. On RP2040, 0 encodes the full width; that meaning is deferred to the OSR-width parameter. |
+| `in_src` | 3 | `args[7:5]` | `IN` source. `000` pins. |
+| `in_bits` | 5 | `args[4:0]` | Bits to shift in, 1–8. 0 and values above 8 are unsupported in v0, as for `out_bits`. |
 | `block` | 1 | `op == 100 && args[5]` | Blocking `PUSH` or `PULL`. 0 for every other opcode. Non-blocking is not in v0. |
 | `unsup_instr` | 1 | All fields | 1 when the instruction is outside the v0 subset in the table below. |
 
@@ -144,7 +167,8 @@ With UART TX settings (`sideset_opt = 1`, `sideset_count = 1`): `ds_field[4]` is
 
 | Signal | Width | Type | Meaning |
 |---|---|---|---|
-| `stall` | 1 | Combinational | `is_pull && block && txf_empty` for UART TX. |
+| `stall` | 1 | Combinational | `(is_pull && block && txf_empty) \|\| (is_push && block && rxf_full) \|\| (is_wait && !wait_cond)`. |
+| `wait_cond` | 1 | Combinational | `pins_rel[wait_index] == wait_pol`. The `WAIT` may complete this tick. |
 | `delay_cnt` | 5 | Register | Delay ticks left. Reset 0. |
 | `delay_last` | 1 | Combinational | `delay_cnt == 1`. |
 | `pc` | 5 | Register | Reset 0. ← `next_pc` when `pc_advance = 1`, else holds. |
@@ -156,12 +180,16 @@ With UART TX settings (`sideset_opt = 1`, `sideset_count = 1`): `ds_field[4]` is
 | Instruction | Legal when |
 |---|---|
 | JMP | `jmp_cond` is always (`000`) or X-- (`010`) |
+| WAIT | source is PIN (`01`), with either polarity and any index 0–31 |
+| IN | source is pins (`000`) and `in_bits` is 1–8 |
 | OUT | dest is pins (`000`) and `out_bits` is 1–8 |
+| PUSH | `args == 0010_0000`: blocking, IfFull (`args[6]`) clear, reserved `args[4:0]` zero |
 | PULL | `args == 1010_0000`: blocking, IfEmpty (`args[6]`) clear, reserved `args[4:0]` zero |
 | SET | dest is X (`001`) or Y (`010`) |
 
-WAIT, IN, MOV, IRQ, PUSH, non-blocking PULL, PULL IfEmpty, PULL with reserved bits set, SET PINS,
-other JMP conditions, and OUT bit counts outside 1–8 are illegal in v0. The decoder computes
+WAIT GPIO, WAIT IRQ, the reserved WAIT source `11`, MOV, IRQ, IN from any source but pins, non-blocking PUSH or PULL, PUSH IfFull, PULL
+IfEmpty, PUSH or PULL with reserved bits set, SET PINS, other JMP conditions, and IN or OUT bit
+counts outside 1–8 are illegal in v0. The decoder computes
 `unsup_instr`. The FSM holds PC in EXEC with no strobes, so side-set does not
 apply. `unsupported` sets on the next clock while `enable && on_instr && unsup_instr`, even
 before the first tick, and stays 1 until reset. Disable does not clear it. A host write-1-to-clear
@@ -173,6 +201,8 @@ is not defined yet.
 |---|---|---|---|
 | `osr` | 8 | 0 | `PULL`: ← `txf_data`. `OUT`, any destination: shifted by `out_bits` in the `shift_right` direction, filling with zeros. |
 | `osr_count` | 4 | 0 | `PULL`: ← 0. `OUT`: += `out_bits`, saturating at 8. |
+| `isr` | 8 | 0 | `IN`: shifted by `in_bits` in the `in_shift_right` direction, taking the new bits from `in_data`. `PUSH`: ← 0. |
+| `isr_count` | 4 | 0 | `IN`: += `in_bits`, saturating at 8. `PUSH`: ← 0. |
 | `x` | 8 | 0 | `SET X`: ← `set_data`. `JMP X--`: ← `x − 1`, every time it commits. |
 | `y` | 8 | 0 | `SET Y`. Unused by UART TX. |
 | `pins_out` | 24 | All 1 | `OUT PINS`: pin `out_base + i` ← `out_data[i]`. Side-set: pin `sideset_base + i` ← `side_val[i]` when `sideset_en && side_en`. Side-set wins if both hit one pin. |
@@ -191,6 +221,41 @@ Pin rules, following RP2040:
 - `pins_oe` stays 0, because no v0 instruction writes pin directions.
 - `SET PINS` is not supported yet. It needs its own base and count configuration, which this
   spec does not define.
+
+### Input shift register and input pins
+
+`IN` with `n = in_bits` follows RP2040:
+
+- `in_shift_right = 1`: `isr ← (isr >> n) | (in_data[n-1:0] << (8 − n))`. New bits enter at the
+  top, so eight `IN PINS, 1` capture an LSB-first byte, as UART sends it.
+- `in_shift_right = 0`: `isr ← (isr << n) | in_data[n-1:0]`. New bits enter at the bottom.
+
+`in_data` is 8 bits, right-aligned. Bits at and above `in_bits` are ignored. `in_bits` is 1–8.
+0 and values above 8 are illegal, as for `OUT`. `PUSH` sends `isr` to the RX FIFO as
+`rxf_data` and clears `isr` and `isr_count` on the same edge. `IN` and `PUSH` are both written
+only on `commit`, and never commit on the same edge, because they are different opcodes.
+
+There is no autopush. A program empties the ISR with an explicit `PUSH`.
+
+The input pin view is combinational from `pins_in` and `in_base`:
+
+| Signal | Width | Meaning |
+|---|---|---|
+| `pins_rel` | 32 | `pins_rel[i]` = pin `(in_base + i) mod 32`. Pins 24 to 31 do not exist and read 0. |
+| `in_data` | 8 | `pins_rel[7:0]`. |
+
+`pins_in` is 2 clocks old, so `IN PINS` on a tick samples the pin levels from 2 clocks before
+that tick's edge.
+
+`WAIT PIN` reads the same view. `WAIT pol PIN n` stalls on every tick where pin
+`(in_base + n) mod 32` differs from `pol`, and commits on the first tick where it matches:
+
+- It writes no register. Its commit only advances PC and starts its delay, so the delay counts
+  from the tick the condition is met, as on RP2040.
+- Side-set applies on every waiting tick, as for any stall.
+- The condition is checked only on ticks. A pulse on the pin between two ticks is missed.
+- Pins 24 to 31 read 0, so `WAIT 0` on them completes on the first tick and `WAIT 1` on them
+  never completes.
 
 ## Control FSM
 
@@ -231,8 +296,6 @@ Terms added to `stall` later:
 
 | Term | Needed by |
 |---|---|
-| `is_wait && !wait_cond` | UART RX |
-| `is_push && block && rxf_full` | UART RX |
 | `is_out && autopull && osr_empty && txf_empty` | Autopull, if adopted |
 
 ### Outputs
@@ -242,7 +305,7 @@ The five strobes are combinational, last one cycle, and are 0 unless `tick = 1`.
 
 | Signal | Width | To | Meaning |
 |---|---|---|---|
-| `commit` | 1 | Datapath, FIFO | The instruction executes at this edge: OSR, X, Y, and pins written, FIFO popped for `PULL`. |
+| `commit` | 1 | Datapath, FIFO | The instruction executes at this edge: OSR, ISR, X, Y, and pins written, TX FIFO popped for `PULL`, RX FIFO pushed for `PUSH`. |
 | `pc_advance` | 1 | PC register | PC ← `next_pc` at this edge. |
 | `sideset_en` | 1 | Pin output | Side-set may be applied at this edge, if the instruction has it (`side_en`). Also 1 while stalled. |
 | `delay_load` | 1 | Delay counter | `delay_cnt` ← `delay_val`. |
@@ -279,7 +342,8 @@ These all affect the golden trace.
    input path into EXEC.
 4. **`enable` acts on the next clock, not the next tick.** The divider is held in DISABLED, so
    the FSM would otherwise never get a tick to leave it. The divider starts counting on the first
-   clock in EXEC, and the first instruction executes on the `max(clkdiv, 1)`-th clock in EXEC.
+   clock in EXEC. In `pio_sm`, the first instruction executes on the `max(clkdiv, 1)`-th clock
+   in EXEC. On the chip, `sm_slot` first raises `clkdiv` to at least 2 (ADR-011).
 5. **All `pins_out` reset to 1.** Simplest choice that keeps UART idle high. SPI and I2C programs
    set their own levels on the first tick.
 6. **An illegal instruction freezes in EXEC, not STALL.** `stalled` stays 0 so a FIFO wait is

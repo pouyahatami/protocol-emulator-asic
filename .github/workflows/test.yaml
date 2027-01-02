@@ -9,9 +9,9 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install iverilog
+      - name: Install iverilog and sigrok-cli
         shell: bash
-        run: sudo apt-get update && sudo apt-get install -y iverilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog sigrok-cli
 
       # Set Python up and install cocotb
       - name: Setup python
@@ -34,6 +34,13 @@ jobs:
       - name: Run unit tests
         run: make test-units PYTHON=python
 
+      - name: Decode the protocol waveforms with sigrok
+        shell: bash
+        run: make test-protocol-decode
+
+      - name: Run host loader and assembler tests
+        run: make test-host
+
       - name: Test Summary
         uses: test-summary/action@v2.4
         with:
@@ -49,3 +56,5 @@ jobs:
             test/tb.fst
             test/results.xml
             test/output/*
+            test/sim_build/protocol/*.vcd
+            test/sim_build/protocol/*.log

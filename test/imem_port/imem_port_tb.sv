@@ -10,8 +10,8 @@
 // and a monitor checks every read against a golden copy of the 256-word memory
 module imem_port_tb;
 
-  // 50MHz clk
-  localparam int CLK_PERIOD_NS = 20;
+  // 60 MHz clk, rounded so that each half period is a whole number of 1 ps steps
+  localparam realtime CLK_PERIOD_NS = 16.666;
 
   localparam int DEPTH         = 256;
   localparam int BANK_DEPTH    = 64;
@@ -97,7 +97,7 @@ module imem_port_tb;
   initial begin
     clk = 1'b0;
     forever begin
-      #(CLK_PERIOD_NS / 2) clk = ~clk;
+      #(CLK_PERIOD_NS / 2.0) clk = ~clk;
     end
   end
 

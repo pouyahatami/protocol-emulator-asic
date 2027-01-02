@@ -7,7 +7,11 @@ FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 # Relative so that make prerequisites survive a checkout path that contains spaces
 SRC_DIR = ../src
-PROJECT_SOURCES = project.v sync_2ff.sv spi_slave.sv bootloader.sv imem_port.sv sram_64x16_bb.sv
+PROJECT_SOURCES = project.v sync_2ff.sv spi_slave.sv bootloader.sv imem_port.sv fifo.sv \
+  host_regs.sv sram_64x16_bb.sv \
+  pio/pio_pkg.sv pio/pio_sm_clkdiv.sv pio/pio_sm_ctrl.sv pio/pio_sm_pc.sv pio/pio_sm_decode.sv \
+  pio/pio_sm_delay.sv pio/pio_sm_scratch.sv pio/pio_sm_osr.sv pio/pio_sm_isr.sv \
+  pio/pio_sm_pins.sv pio/pio_sm_pins_in.sv pio/pio_sm.sv sm_slot.sv pin_mux.sv
 
 # Behavioural model of the IHP SRAM macro, for RTL and gate-level simulation. FUNCTIONAL selects
 # the model's zero-delay variant. SIM also skips the macro's black box in src/sram_64x16_bb.sv.
@@ -43,7 +47,7 @@ VERILOG_SOURCES += tb.v
 TOPLEVEL = tb
 
 # List test modules to run, separated by commas and without the .py suffix:
-COCOTB_TEST_MODULES = test
+COCOTB_TEST_MODULES ?= test,test_state_machines
 
 # include cocotb's make rules to take care of the simulator setup
 include $(shell cocotb-config --makefiles)/Makefile.sim
