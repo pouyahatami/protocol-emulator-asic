@@ -22,6 +22,16 @@ test/host_regs/*.wlf
 test/imem_port/work/
 test/imem_port/transcript
 test/imem_port/*.wlf
+test/pin_mux/work/
+test/pin_mux/transcript
+test/pin_mux/*.wlf
+test/sm_slot/work/
+test/sm_slot/transcript
+test/sm_slot/*.wlf
 test/spi_slave/work/
 test/spi_slave/transcript
 test/spi_slave/*.wlf
+test/formal/*_bmc/
+test/formal/*_cover/
+test/formal/*_prove/
+test/formal/*/status.sqlite

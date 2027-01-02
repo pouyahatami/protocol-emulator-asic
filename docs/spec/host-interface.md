@@ -4,8 +4,7 @@ The host, normally the RP2350 on the demo board, uses SPI to load programs, conf
 machines (SMs), start and stop them, and move data through their FIFOs. Decisions: ADR-001 to
 ADR-004 and ADR-010 in the research repository.
 
-The SMs are not connected yet. Their registers and FIFOs work, but no program runs, `PC`,
-`STALLED` and `UNSUPPORTED` read 0, nothing empties a TX FIFO and nothing fills an RX FIFO.
+Pin numbers, shared pins and the instruction fetch are in [`pin-interface.md`](pin-interface.md).
 
 ## Pins
 
@@ -60,6 +59,8 @@ Read data is on MISO during the matching dummy word.
   change, so a burst never crosses from the memory into the registers.
 - At `TXF` and `RXF` the address does not increase, so one burst moves many bytes.
 - Unused register addresses and reserved addresses read 0. Writes to them are ignored.
+- The instruction memory of an enabled SM reads 0, and writes to it are ignored. Stop an SM before
+  loading its program. Provisional, see [`pin-interface.md`](pin-interface.md).
 
 ## Global registers
 
@@ -78,7 +79,7 @@ SM *n*, 0 to 3, starts at `0x0110 + 0x10 × n`.
 
 | Offset | Name | Access | Bits | Reset |
 |---|---|---|---|---|
-| 0 | `CLKDIV` | R/W | `[15:0]` clocks per tick. 0 and 1 both mean every clock | `0x0001` |
+| 0 | `CLKDIV` | R/W | `[15:0]` clocks per tick, at least 2. 0 and 1 run as 2 | `0x0001` |
 | 1 | `WRAP` | R/W | `[4:0]` wrap bottom, `[12:8]` wrap top | `0x1F00` |
 | 2 | `SIDESET` | R/W | `[4:0]` first pin, `[10:8]` pin count, `[12]` side-set is optional | `0x0000` |
 | 3 | `OUT` | R/W | `[4:0]` first pin, `[11:8]` pin count, `[12]` shift right | `0x1000` |
@@ -109,12 +110,12 @@ and restores the reset values. It does not change the instruction memory.
 
 ## Example: UART transmit on SM 0
 
-`P` is the pin number. The values give 115,385 baud with a 60 MHz `clk`: 65 clocks per tick and 8
-ticks per bit.
+`P` is the pin number, for example `0C` for `uo_out[4]`. The values give 115,385 baud with a
+60 MHz `clk`: 65 clocks per tick and 8 ticks per bit.
 
 | Transfer (hex words) | Effect |
 |---|---|
 | `0002 0000 9FA0 F727 6001 0642` | Load the program |
-| `0002 0110 0041 0300 1100+P 1100+P` | `CLKDIV`, `WRAP`, `SIDESET` and `OUT` |
+| `0002 0110 0041 0300 1100+P 1100+P 1000` | `CLKDIV`, `WRAP`, `SIDESET`, `OUT` and `IN` |
 | `0002 0100 0011` | Restart and enable SM 0 |
 | `0002 0118 0055` | Send byte `0x55` |
