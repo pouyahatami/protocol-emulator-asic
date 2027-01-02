@@ -1,5 +1,5 @@
 .PHONY: help test test-top test-units test-crc-unit test-host-regs test-pin-mux test-sm-slot \
-  test-fifo test-host test-protocol-decode measure-protocols formal clean
+  test-host test-protocol-decode measure-protocols formal clean
 
 CRC_UNIT_BUILD = test/sim_build/crc_unit
 HOST_REGS_BUILD = test/sim_build/host_regs
