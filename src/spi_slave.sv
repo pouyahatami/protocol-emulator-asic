@@ -6,7 +6,7 @@
 `timescale 1ns/1ps
 `default_nettype none
 
-// SPI mode 0 slave between the RP2040 and the bootloader. Collects MOSI bits into 16-bit words
+// SPI mode 0 slave between the RP2350 and the bootloader. Collects MOSI bits into 16-bit words
 // and shifts words from the bootloader out on MISO, MSB first. Everything runs on clk: the SPI
 // pins are synchronized and sclk is only sampled for edges, so sclk must stay at or below
 // clk/16 (ADR-003)
@@ -14,7 +14,7 @@ module spi_slave (
     input  logic        clk,
     input  logic        rst_n,
 
-    // SPI pins from the RP2040, asynchronous to clk
+    // SPI pins from the RP2350, asynchronous to clk
     input  logic        sclk,
     input  logic        cs_n,
     input  logic        mosi,
@@ -117,7 +117,7 @@ module spi_slave (
   // miso is the top bit of tx_shift_q. A load takes priority over a shift. The register shifts
   // only on falling edges 1 to 15 of a word: the 16th falling edge comes after the last read of
   // a word and before the first read of the next one, and shifting there would drop the next
-  // word's MSB before the RP2040 samples it. Outside a transfer the register is cleared, so
+  // word's MSB before the RP2350 samples it. Outside a transfer the register is cleared, so
   // miso idles at 0 and the extra word loaded at the end of a read burst is dropped
   logic [15:0] tx_shift_q;
 
