@@ -28,9 +28,18 @@ Flag conflicts and update the lower-priority source.
 - Change only files needed for the task.
 - Write every document as a Markdown (`.md`) file in this repository.
 - Add or update tests with behavioral changes.
-- Specify cycle timing, stalls, reset behavior, FIFO boundaries, and pin direction for externally visible behavior.
+- Specify cycle timing, clock domain, stalls, reset behavior, FIFO boundaries, and pin direction for externally visible behavior.
 - Never present an estimate as a synthesis, timing, formal, FPGA, or silicon result.
-- Do not commit generated build products unless the Tiny Tapeout template requires them.
+- Do not commit generated build products, such as simulator builds, waveforms, and LibreLane run
+  directories, unless the Tiny Tapeout template requires them.
+
+## Diagrams
+
+- Ask the user before generating any diagram. Say what it will show, and wait for approval.
+- Make diagrams in documents as images in the Excalidraw hand-drawn style: the Excalidraw font,
+  thin black lines, and a white background. Do not add new ASCII or Mermaid diagrams.
+- Keep the diagrams of committed documents under `docs/images/`. Commit the `.png` that the document
+  shows and the `.excalidraw` source with the same name, so the diagram can be edited later.
 
 ## RTL style
 
@@ -43,6 +52,9 @@ Flag conflicts and update the lower-priority source.
   Name only the ports that differ, for example `.*, .tx_word(boot_tx_word)`. Use `.port(signal)`
   for every port only when no signal names match.
 - Keep clocked and combinational logic clearly separated.
+- The design has one clock domain, `clk`. Bring a signal that is asynchronous to `clk`, such as an
+  input pin, in only through a named synchronizer module, for example `sync_2ff`. Never sample it
+  with a bare flop.
 - Use nonblocking assignments in sequential logic.
 - Use the same file header in every source file.
 - Keep the module comment to one line that states what the module does. Put the explanation,
@@ -60,6 +72,27 @@ Flag conflicts and update the lower-priority source.
 Run the smallest relevant test first, then the complete available regression. Verification is expected to grow through directed simulation, protocol conformance, differential model checking, constrained-random testing, formal properties, gate-level simulation, and physical checks.
 
 A feature is incomplete until intended timing and failure behavior are tested.
+
+Test the corner cases, not only the normal path. Name the hard cases for the block before writing
+its tests, such as reset or chip select deasserting in the middle of a transfer, a full or empty
+FIFO, and unknown (X) values.
+
+Prove that a testbench can fail. After changing a module or its testbench, break a private copy of
+the RTL one line at a time and run the testbench on each copy. For each fault that survives, add a
+check that catches it. If no test could ever notice it, list it with the reason in the pull request.
+Never list a fault only to make the result look complete.
+
+Do not report a test as passed unless it ran to completion. Read the simulator log, not just the
+exit code. If a tool is missing or a flow cannot run, report that and the exact command attempted.
+
+When reporting results, show the simulator log lines that prove them, list the checks that were not
+run, and label every estimate as an estimate.
+
+For a bug fix, first show the test failing on the unfixed RTL, explain the cause, and then fix it.
+Do not weaken the test to make it pass.
+
+When the RTL and a reference model disagree, fix the RTL unless the model is shown to be wrong; in
+that case fix the model and say why.
 
 Name each testbench after the module it tests with a `_tb` suffix, for example `sync_2ff_tb.sv`
 for `sync_2ff`. The top-level `test/tb.v` keeps the name the Tiny Tapeout template gives it.
@@ -117,3 +150,8 @@ make clean
 ```
 
 Replace or extend these commands only when the new flow is checked into the repository and verified.
+
+When running a testbench in Questa with its `run.do`:
+
+- Stop if `vlog` reports an error. `vsim` could then run the last build that worked.
+- The Questa Starter license runs one simulation at a time, so do not run simulations in parallel.
