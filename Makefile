@@ -1,5 +1,5 @@
 .PHONY: help test test-top test-units test-crc-unit test-host-regs test-pin-mux test-sm-slot \
-  test-fifo test-host formal clean
+  test-fifo test-host test-protocol-decode measure-protocols formal clean
 
 CRC_UNIT_BUILD = test/sim_build/crc_unit
 HOST_REGS_BUILD = test/sim_build/host_regs
@@ -26,11 +26,14 @@ help:
 	@echo "make test-sm-slot  - run the sm_slot testbench in Icarus Verilog"
 	@echo "make test-fifo     - run the cocotb fifo testbench"
 	@echo "make test-host     - run the host loader and assembler tests"
+	@echo "make test-protocol-decode - run UART and SPI on the full design and decode them with sigrok"
+	@echo "make measure-protocols    - measure bit timing errors and the highest working rates"
 	@echo "make formal        - run every SymbiYosys formal job"
 	@echo "make formal-<unit> - run one formal job, for example make formal-pio_sm_ctrl"
 	@echo "make clean         - remove cocotb, host, and SymbiYosys build products"
 
-test: test-top test-units test-crc-unit test-host-regs test-pin-mux test-sm-slot
+test: test-top test-units test-crc-unit test-host-regs test-pin-mux test-sm-slot \
+  test-protocol-decode
 
 test-units: $(addprefix test-,$(UNITS))
 
@@ -92,9 +95,17 @@ test-sm-slot:
 	vvp -n $(SM_SLOT_BUILD)/sm_slot_tb.vvp | tee $(SM_SLOT_BUILD)/sm_slot_tb.log
 	grep -q '^PASS: sm_slot_tb' $(SM_SLOT_BUILD)/sm_slot_tb.log
 
+# Needs sigrok-cli, see docs/protocol_decode.md. The script exits with status 1 on any mismatch
+test-protocol-decode:
+	python3 test/protocol_decode/run_protocol_checks.py check
+
+measure-protocols:
+	python3 test/protocol_decode/run_protocol_checks.py measure
+
 clean:
 	$(MAKE) -C test clean
-	rm -rf $(CRC_UNIT_BUILD) $(HOST_REGS_BUILD) $(PIN_MUX_BUILD) $(SM_SLOT_BUILD)
+	rm -rf $(CRC_UNIT_BUILD) $(HOST_REGS_BUILD) $(PIN_MUX_BUILD) $(SM_SLOT_BUILD) \
+	  test/sim_build/protocol test/sim_build/protocol_gl
 	$(foreach unit,$(UNITS),$(MAKE) -C test -f unit.mk UNIT=$(unit) clean;)
 	rm -f test/results_*.xml
 	$(foreach unit,$(FORMAL),rm -rf test/formal/$(unit) test/formal/$(unit)_*/;)
