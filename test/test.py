@@ -7,7 +7,9 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge
 
-CLOCK_PERIOD_NS = 20
+# 60 MHz. The period is rounded to 16.666 ns so that each half period is a whole number of the
+# 1 ps simulation time steps
+CLOCK_PERIOD_NS = 16.666
 
 # SPI mode 0 timing in clk cycles. ADR-003 limits sclk to clk/16; a 20-cycle period leaves margin
 SCLK_HALF_CYCLES = 10
